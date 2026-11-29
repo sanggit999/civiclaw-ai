@@ -64,6 +64,7 @@ export interface RagQueryRequest {
   persona?: ConversationPersona;
   rawUserQuery?: string;
   history?: Array<{ role: string; content: string }>;
+  skipGapRecording?: boolean;
 }
 
 /**

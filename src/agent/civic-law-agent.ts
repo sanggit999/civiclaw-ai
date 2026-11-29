@@ -147,6 +147,7 @@ export class CivicLawAgent {
         persona?: ConversationPersona;
         rawUserQuery?: string;
         history?: Array<{ role: string; content: string }>;
+        skipGapRecording?: boolean;
       }) => {
         if (this.ragPipeline) {
           const ragResult = await this.ragPipeline.query({
@@ -156,6 +157,7 @@ export class CivicLawAgent {
             persona: input.persona,
             rawUserQuery: input.rawUserQuery,
             history: input.history,
+            skipGapRecording: input.skipGapRecording,
           });
 
           // Nếu RAG truy xuất thành công và có căn cứ được xác minh
@@ -368,12 +370,20 @@ TRUY VẤN THUẬT NGỮ PHÁP LUẬT:`;
 
       // 3. Thực thi công cụ (Action Execution / Observation)
       try {
+        const canRetryAfterThisIteration =
+          decision.action === 'search_legal_code' &&
+          !hasRetriedQueryRewrite &&
+          this.config.enableQueryRewriteRetry &&
+          Boolean(this.llmProvider) &&
+          currentIteration < maxIterations;
+
         const toolInput = {
           ...decision.actionInput,
           confidenceThreshold: confidenceThreshold ?? this.config.confidenceThreshold,
           persona,
           rawUserQuery: rawUserQuery || query,
           history,
+          skipGapRecording: canRetryAfterThisIteration,
         };
 
         const result: CivicLawAgentResponse = await tool.execute(toolInput);
@@ -406,6 +416,10 @@ TRUY VẤN THUẬT NGỮ PHÁP LUẬT:`;
             );
             activeQuery = rewritten;
             continue;
+          }
+          // Nếu rewrite lỗi (429/null) hoặc trả về trùng query cũ và Vòng 1 đã bỏ qua gap recording -> ghi gap ngay để không mất dữ liệu
+          if (canRetryAfterThisIteration && result.fallbackTriggered && !result.isGrounded) {
+            await tool.execute({ ...toolInput, skipGapRecording: false });
           }
         }
 

@@ -120,6 +120,68 @@ export class StatutoryLimitChecker {
   }
 
   /**
+   * Kiểm tra thời hạn báo trước tối thiểu khi đơn phương chấm dứt hợp đồng thuê nhà ở (mặc định 30 ngày - Khoản 4 Điều 172 Luật Nhà ở 2023)
+   */
+  static checkRentalNoticeDays(text: string, rule?: StatutoryLimitRule): LimitCheckResult {
+    const folded = removeVietnameseDiacritics(text.toLowerCase());
+    const thresholdDays = rule?.threshold ?? 30;
+    const citation = rule?.statutoryCitation ?? 'Khoản 4 Điều 172 Luật Nhà ở 2023';
+
+    const hasNoticeContext =
+      /(?:don\s+phuong\s+cham\s+dut|cham\s+dut\s+hop\s+dong|don\s+di|tra\s+nha|lay\s+lai\s+nha|bao\s+truoc)/.test(
+        folded
+      );
+    if (!hasNoticeContext) {
+      return {
+        isViolation: false,
+        riskLevel: 'GREEN_SAFE',
+        statutoryCitation: citation,
+        reason: 'Điều khoản phù hợp quy định thời hạn báo trước thuê nhà.',
+      };
+    }
+
+    // Neo chặt vào động từ báo trước / dọn đi / bàn giao / trả nhà để tránh bắt nhầm hạn chậm trả tiền thuê hoặc hoàn cọc
+    const noticeRegex =
+      /(?:bao\s+truoc|(?:yeu\s+cau|buoc)[^.\n\d]{0,18}?don\s+di|don\s+di\s+(?:trong(?:\s+vong)?|sau)|ban\s+giao\s+nha\s+trong(?:\s+vong)?|tra\s+nha\s+trong(?:\s+vong)?)[^.\n\d]{0,18}?(\d+)\s*(ngay|thang)/gi;
+    let match: RegExpExecArray | null;
+    let minDays: number | null = null;
+
+    while ((match = noticeRegex.exec(folded)) !== null) {
+      const num = parseInt(match[1], 10);
+      const unit = match[2].toLowerCase();
+      const days = unit === 'thang' ? num * 30 : num;
+      if (minDays === null || days < minDays) {
+        minDays = days;
+      }
+    }
+
+    if (minDays !== null && minDays < thresholdDays) {
+      return {
+        isViolation: true,
+        riskLevel: 'YELLOW_WARNING',
+        statutoryCitation: citation,
+        reason: formatLimitMessage(
+          rule?.reasonTemplate,
+          `Thời hạn báo trước hoặc yêu cầu dọn đi (${minDays} ngày) ngắn hơn mức tối thiểu ${thresholdDays} ngày theo quy định tại ${citation}.`,
+          { value: minDays.toString(), threshold: thresholdDays.toString(), citation }
+        ),
+        suggestedWording: formatLimitMessage(
+          rule?.suggestedWordingTemplate,
+          `Kính đề nghị sửa đổi: Bên đơn phương chấm dứt hợp đồng thuê nhà ở phải thông báo bằng văn bản cho bên kia biết trước ít nhất ${thresholdDays} ngày theo quy định tại ${citation}.`,
+          { threshold: thresholdDays.toString(), citation }
+        ),
+      };
+    }
+
+    return {
+      isViolation: false,
+      riskLevel: 'GREEN_SAFE',
+      statutoryCitation: citation,
+      reason: 'Thời hạn báo trước chấm dứt hợp đồng thuê nhà hợp lệ.',
+    };
+  }
+
+  /**
    * Kiểm tra trần lãi suất vay theo quy tắc cấu hình động
    */
   static checkCivilLoanInterest(text: string, rule?: StatutoryLimitRule): LimitCheckResult {

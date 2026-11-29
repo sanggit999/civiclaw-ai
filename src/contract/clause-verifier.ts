@@ -83,6 +83,19 @@ export class ClauseLegalityVerifier {
             registerViolation(check.riskLevel, check.statutoryCitation, check.reason, check.suggestedWording);
           }
         }
+      } else if (limitRule.metric === 'rental_notice_min_days') {
+        if (
+          clause.category === 'TERMINATION' ||
+          hasKw('chấm dứt') ||
+          hasKw('dọn đi') ||
+          hasKw('báo trước') ||
+          hasKw('trả nhà')
+        ) {
+          const check = StatutoryLimitChecker.checkRentalNoticeDays(fullText, limitRule);
+          if (check.isViolation) {
+            registerViolation(check.riskLevel, check.statutoryCitation, check.reason, check.suggestedWording);
+          }
+        }
       } else if (limitRule.metric === 'loan_interest_annual') {
         if (policy.category === 'civil_loan' || hasKw('lãi suất') || hasKw('tiền lãi')) {
           const check = StatutoryLimitChecker.checkCivilLoanInterest(fullText, limitRule);

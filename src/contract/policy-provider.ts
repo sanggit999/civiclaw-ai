@@ -81,6 +81,48 @@ export const DEFAULT_LABOR_POLICY: ContractPolicy = {
         'Kính đề nghị bổ sung khoản hỗ trợ tài chính hàng tháng trong thời gian người lao động thực hiện cam kết không làm việc cho các đơn vị cạnh tranh trực tiếp.',
       riskLevel: 'YELLOW_WARNING',
     },
+    {
+      id: 'unpaid_earned_wages',
+      name: 'Không thanh toán tiền lương những ngày đã làm việc khi nghỉ việc',
+      keywords: [
+        'không được thanh toán lương',
+        'không thanh toán lương',
+        'không được thanh toán tiền lương',
+        'không trả lương',
+        'không trả tiền lương',
+        'mất lương',
+        'không được nhận lương',
+      ],
+      secondaryKeywords: ['nghỉ việc', 'chấm dứt', 'thôi việc', 'bất kỳ lý do'],
+      negativeKeywords: ['không phép', 'tháng 13', 'tháng thứ 13', 'thưởng', 'không có căn cứ', 'tạm ứng'],
+      statutoryCitation: 'Khoản 1 Điều 94 và Khoản 1 Điều 48 Bộ luật Lao động 2019',
+      reasonTemplate:
+        'Khoản 1 Điều 94 và Điều 48 Bộ luật Lao động 2019 bắt buộc người sử dụng lao động trả đủ tiền lương cho những ngày người lao động đã làm việc ngay cả khi chấm dứt hợp đồng.',
+      suggestedWordingTemplate:
+        'Đề nghị sửa đổi: Khi chấm dứt hợp đồng lao động, Công ty thanh toán đầy đủ tiền lương tương ứng với số ngày người lao động đã làm việc thực tế trong thời hạn 14 ngày làm việc theo Điều 48 Bộ luật Lao động 2019.',
+      riskLevel: 'RED_ILLEGAL',
+    },
+    {
+      id: 'unlawful_social_insurance_waiver',
+      name: 'Miễn trừ nghĩa vụ tham gia bảo hiểm xã hội bắt buộc trái luật',
+      keywords: [
+        'không đóng bảo hiểm',
+        'không có trách nhiệm đóng',
+        'miễn đóng bảo hiểm',
+        'không tham gia bảo hiểm',
+        'không đóng bhxh',
+        'miễn đóng bhxh',
+        'không tham gia bhxh',
+      ],
+      secondaryKeywords: ['bảo hiểm xã hội', 'bhxh', 'bắt buộc'],
+      negativeKeywords: ['đóng đầy đủ', 'tham gia đầy đủ', 'dưới 01 tháng', 'hợp đồng thử việc riêng', 'thỏa thuận thử việc riêng'],
+      statutoryCitation: 'Khoản 1 Điều 168 Bộ luật Lao động 2019 và Luật Bảo hiểm xã hội 2024',
+      reasonTemplate:
+        'Khoản 1 Điều 168 Bộ luật Lao động 2019 và Luật Bảo hiểm xã hội 2024 quy định người sử dụng lao động và người lao động thuộc đối tượng tham gia BHXH bắt buộc không được thỏa thuận né tránh nghĩa vụ đóng BHXH.',
+      suggestedWordingTemplate:
+        'Đề nghị sửa đổi: Các bên thực hiện trích nộp đầy đủ BHXH, BHYT, BHTN bắt buộc theo đúng quy định của Luật Bảo hiểm xã hội 2024 và Bộ luật Lao động 2019.',
+      riskLevel: 'RED_ILLEGAL',
+    },
   ],
   mandatoryClauses: [
     {
@@ -121,7 +163,18 @@ export const DEFAULT_LABOR_POLICY: ContractPolicy = {
 export const DEFAULT_RENTAL_POLICY: ContractPolicy = {
   category: 'rental',
   title: 'Chính sách Hợp đồng Thuê nhà theo Luật Nhà ở 2023',
-  limits: [],
+  limits: [
+    {
+      metric: 'rental_notice_min_days',
+      threshold: 30,
+      unit: 'days',
+      statutoryCitation: 'Khoản 4 Điều 172 Luật Nhà ở 2023',
+      reasonTemplate:
+        'Thời hạn báo trước hoặc yêu cầu dọn đi ({value} ngày) ngắn hơn mức tối thiểu {threshold} ngày khi đơn phương chấm dứt hợp đồng thuê nhà theo {citation}.',
+      suggestedWordingTemplate:
+        'Kính đề nghị sửa đổi: Bên đơn phương chấm dứt hợp đồng thuê nhà ở phải thông báo cho bên kia biết trước ít nhất {threshold} ngày theo quy định tại {citation}.',
+    },
+  ],
   prohibitions: [
     {
       id: 'unilateral_rent_increase',
@@ -182,7 +235,29 @@ export const DEFAULT_LOAN_POLICY: ContractPolicy = {
         'Đề nghị điều chỉnh mức lãi suất vay không vượt quá {threshold}%/năm theo quy định tại {citation}.',
     },
   ],
-  prohibitions: [],
+  prohibitions: [
+    {
+      id: 'unilateral_collateral_seizure',
+      name: 'Tự ý tịch thu tài sản thế chấp bỏ qua thủ tục pháp luật',
+      keywords: ['tịch thu', 'xiết nợ', 'siết nợ', 'cưỡng đoạt', 'tự ý thu hồi', 'tự ý xử lý'],
+      secondaryKeywords: ['thế chấp', 'cầm cố', 'tài sản bảo đảm', 'tài sản'],
+      negativeKeywords: [
+        'tự nguyện giao',
+        'giải quyết tại tòa án',
+        'phán quyết của tòa án',
+        'quyết định của tòa án',
+        'quyết định của cơ quan có thẩm quyền',
+        'theo quy định của pháp luật',
+        'theo quy định pháp luật',
+      ],
+      statutoryCitation: 'Điều 299 và Điều 301 Bộ luật Dân sự 2015',
+      reasonTemplate:
+        'Theo Điều 299 và Điều 301 Bộ luật Dân sự 2015, bên nhận bảo đảm không được tự ý cưỡng đoạt/tịch thu tài sản thế chấp trái ý chí nếu bên có nghĩa vụ không tự nguyện giao mà phải yêu cầu Tòa án giải quyết.',
+      suggestedWordingTemplate:
+        'Đề nghị sửa đổi: Việc xử lý tài sản bảo đảm được thực hiện theo phương thức đã thỏa thuận hoặc yêu cầu Tòa án giải quyết theo đúng quy định tại Điều 299 và Điều 301 Bộ luật Dân sự 2015.',
+      riskLevel: 'RED_ILLEGAL',
+    },
+  ],
   mandatoryClauses: [],
 };
 
@@ -227,6 +302,27 @@ export class DefaultContractPolicyProvider implements IContractPolicyProvider {
   }
 }
 
+function mergeRulesByKey<T>(baseRules: T[], incomingRules: unknown, getKey: (item: T) => string): T[] {
+  const merged = Array.isArray(incomingRules) ? ([...incomingRules] as T[]) : [];
+  for (const defRule of baseRules) {
+    const key = getKey(defRule);
+    if (!merged.some((item) => getKey(item) === key)) {
+      merged.push(defRule);
+    }
+  }
+  return merged;
+}
+
+function mergeContractPolicies(basePolicy: ContractPolicy, dbPolicy: Partial<ContractPolicy>): ContractPolicy {
+  return {
+    category: dbPolicy.category || basePolicy.category,
+    title: dbPolicy.title || basePolicy.title,
+    limits: mergeRulesByKey(basePolicy.limits, dbPolicy.limits, (l) => l.metric),
+    prohibitions: mergeRulesByKey(basePolicy.prohibitions, dbPolicy.prohibitions, (p) => p.id),
+    mandatoryClauses: mergeRulesByKey(basePolicy.mandatoryClauses, dbPolicy.mandatoryClauses, (m) => m.type),
+  };
+}
+
 /**
  * Nhà cung cấp chính sách động liên kết với bảng `public.system_configs` trên Supabase Cloud
  * Cho phép Web Admin cập nhật các quy tắc pháp lý trong thời gian thực mà KHÔNG cần sửa mã nguồn.
@@ -241,8 +337,9 @@ export class SupabaseContractPolicyProvider implements IContractPolicyProvider {
   }
 
   async getPolicy(category: ContractCategory): Promise<ContractPolicy> {
+    const baseDefault = await this.fallbackProvider.getPolicy(category);
     if (!this.supabaseClient) {
-      return this.fallbackProvider.getPolicy(category);
+      return baseDefault;
     }
 
     try {
@@ -253,12 +350,12 @@ export class SupabaseContractPolicyProvider implements IContractPolicyProvider {
         .maybeSingle();
 
       if (error || !data || !data.value) {
-        return this.fallbackProvider.getPolicy(category);
+        return baseDefault;
       }
 
-      return data.value as ContractPolicy;
+      return mergeContractPolicies(baseDefault, data.value as Partial<ContractPolicy>);
     } catch {
-      return this.fallbackProvider.getPolicy(category);
+      return baseDefault;
     }
   }
 }

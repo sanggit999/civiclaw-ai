@@ -5,7 +5,12 @@ import { ContractCategory, RiskLevel } from './types.js';
  * Cấu hình động: Cho phép cập nhật từ Database (system_configs), không fix cứng trong code.
  */
 export interface StatutoryLimitRule {
-  metric: 'probation_days' | 'probation_salary_min' | 'loan_interest_annual' | 'advance_notice_penalty';
+  metric:
+    | 'probation_days'
+    | 'probation_salary_min'
+    | 'rental_notice_min_days'
+    | 'loan_interest_annual'
+    | 'advance_notice_penalty';
   threshold: number; // Ví dụ: 60 ngày, 20%/năm
   unit: 'days' | 'percent';
   statutoryCitation: string; // Ví dụ: 'Khoản 2 Điều 25 Bộ luật Lao động 2019'

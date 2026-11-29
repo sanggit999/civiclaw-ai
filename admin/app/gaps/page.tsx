@@ -16,6 +16,7 @@ import {
   DrawerHeader,
   TabList,
   Tab,
+  Banner,
   EmptyState,
   StackItem,
 } from '@astryxdesign/core';
@@ -39,10 +40,20 @@ interface GapRow extends Record<string, unknown> {
 
 type FilterStatus = 'all' | 'unreviewed' | 'resolved' | 'ignored';
 
+function foldVietnamese(text: string): string {
+  return (text || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd');
+}
+
 export default function KnowledgeGapsPage() {
   const [items, setItems] = useState<UnresolvedQueryItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [filterStatus, setFilterStatus] = useState<FilterStatus>('all');
+  const [searchKeyword, setSearchKeyword] = useState('');
+  const [actionError, setActionError] = useState<string | null>(null);
   const [targetItem, setTargetItem] = useState<UnresolvedQueryItem | null>(null);
   const [targetAction, setTargetAction] = useState<'resolved' | 'ignored'>('resolved');
   const [adminNote, setAdminNote] = useState('');
@@ -73,7 +84,13 @@ export default function KnowledgeGapsPage() {
 
   const handleConfirmAction = async () => {
     if (!targetItem) return;
-    await updateUnresolvedQueryStatus(targetItem.id, targetAction);
+    setActionError(null);
+    const res = await updateUnresolvedQueryStatus(targetItem.id, targetAction);
+    if (!res.success) {
+      setActionError(res.errorMessage || 'Không thể cập nhật trạng thái khoảng trống tri thức.');
+      closeActionDrawer();
+      return;
+    }
     setItems((prev) =>
       (prev || []).map((item) => (item.id === targetItem.id ? { ...item, status: targetAction } : item))
     );
@@ -86,10 +103,15 @@ export default function KnowledgeGapsPage() {
   const totalHits = (items || []).reduce((sum, i) => sum + i.hit_count, 0);
   const resolutionRate = items.length > 0 ? Math.round((resolvedCount / items.length) * 100) : 0;
 
-  // Lọc danh sách theo Tab trạng thái
+  // Lọc danh sách theo Tab trạng thái và từ khóa (hỗ trợ có dấu & không dấu)
+  const foldedKeyword = foldVietnamese(searchKeyword.trim());
   const filteredItems = (items || []).filter((item) => {
-    if (filterStatus === 'all') return true;
-    return item.status === filterStatus;
+    if (filterStatus !== 'all' && item.status !== filterStatus) return false;
+    if (!foldedKeyword) return true;
+    return (
+      foldVietnamese(item.query_text).includes(foldedKeyword) ||
+      foldVietnamese(item.domain || '').includes(foldedKeyword)
+    );
   });
 
   const tableData: GapRow[] = filteredItems.map((item) => ({
@@ -278,7 +300,17 @@ export default function KnowledgeGapsPage() {
         />
       </TabList>
 
-      {/* Bảng danh sách câu hỏi kèm EmptyState */}
+      {actionError && (
+        <Banner
+          status="warning"
+          title="Cập Nhật Trạng Thái Thất Bại"
+          description={actionError}
+          isDismissable
+          onDismiss={() => setActionError(null)}
+        />
+      )}
+
+      {/* Bảng danh sách câu hỏi kèm bộ lọc tìm kiếm & EmptyState */}
       <Card
         padding={4}
         style={{
@@ -288,25 +320,41 @@ export default function KnowledgeGapsPage() {
         }}
       >
         <VStack gap={3}>
-          <HStack gap={2} vAlign="center">
-            <Heading level={3} style={{ fontSize: '16px', fontWeight: 600, color: '#F8FAFC', margin: 0 }}>
-              Danh Sách Khoảng Trống Cần Xử Lý
-            </Heading>
-            <Badge label={`${filteredItems.length} câu hỏi`} variant="teal" />
+          <HStack gap={3} vAlign="center" wrap="wrap">
+            <StackItem size="fill">
+              <HStack gap={2} vAlign="center">
+                <Heading level={3} style={{ fontSize: '16px', fontWeight: 600, color: '#F8FAFC', margin: 0 }}>
+                  Danh Sách Khoảng Trống Cần Xử Lý
+                </Heading>
+                <Badge label={`${filteredItems.length} câu hỏi`} variant="teal" />
+              </HStack>
+            </StackItem>
+            <div style={{ minWidth: '280px' }}>
+              <TextInput
+                label="Tìm kiếm câu hỏi / lĩnh vực"
+                value={searchKeyword}
+                onChange={setSearchKeyword}
+                placeholder="Nhập từ khóa có dấu hoặc không dấu..."
+              />
+            </div>
           </HStack>
           {filteredItems.length > 0 ? (
             <Table data={tableData} columns={columns} />
           ) : (
             <EmptyState
               title={
-                filterStatus === 'ignored'
+                searchKeyword.trim()
+                  ? 'Không tìm thấy câu hỏi phù hợp'
+                  : filterStatus === 'ignored'
                   ? 'Không có câu hỏi nào bị bỏ qua'
                   : filterStatus === 'resolved'
                   ? 'Chưa có câu hỏi nào được đánh dấu giải quyết'
                   : 'Hàng đợi đang hoàn toàn sạch sẽ'
               }
               description={
-                filterStatus === 'ignored'
+                searchKeyword.trim()
+                  ? 'Thử xóa bớt từ khóa hoặc chuyển tab trạng thái để xem toàn bộ danh sách khoảng trống tri thức.'
+                  : filterStatus === 'ignored'
                   ? 'Toàn bộ các truy vấn chưa đối soát từ công dân đều đang được theo dõi và xử lý tích cực.'
                   : 'Các câu hỏi cần bổ sung tri thức sẽ tự động xuất hiện tại đây khi độ tin cậy trích dẫn dưới ngưỡng quy định.'
               }

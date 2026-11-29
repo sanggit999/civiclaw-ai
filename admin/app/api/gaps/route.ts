@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseServerClient } from '@/lib/supabase-server';
 
+const ALLOWED_GAP_STATUSES = new Set(['unreviewed', 'resolved', 'ignored']);
+
 export async function GET() {
   const supabase = getSupabaseServerClient();
   if (!supabase) {
@@ -44,11 +46,23 @@ export async function PATCH(request: Request) {
 
   try {
     const body = await request.json();
-    const { id, status } = body;
+    const { id, status } = body ?? {};
 
-    if (!id || !status) {
-      return NextResponse.json({ error: 'Thiếu id hoặc status' }, { status: 400 });
+    if ((typeof id !== 'string' && typeof id !== 'number') || !String(id).trim()) {
+      return NextResponse.json({ error: 'Thiếu hoặc sai định dạng id' }, { status: 400 });
     }
+    if (typeof status !== 'string' || !ALLOWED_GAP_STATUSES.has(status)) {
+      return NextResponse.json(
+        { error: 'Trạng thái phải thuộc: unreviewed, resolved, ignored' },
+        { status: 400 }
+      );
+    }
+
+    const rawId = String(id).trim();
+    if (!/^[a-zA-Z0-9_-]+$/.test(rawId)) {
+      return NextResponse.json({ error: 'Định dạng id không hợp lệ' }, { status: 400 });
+    }
+    const normalizedId: string | number = /^\d+$/.test(rawId) ? Number(rawId) : rawId;
 
     const { error } = await supabase
       .from('unresolved_queries')
@@ -56,13 +70,13 @@ export async function PATCH(request: Request) {
         status,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', Number(id));
+      .eq('id', normalizedId);
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json({ success: true, id, status });
+    return NextResponse.json({ success: true, id: rawId, status });
   } catch (err) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Dữ liệu không hợp lệ' }, { status: 400 });
   }

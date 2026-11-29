@@ -607,15 +607,29 @@ export async function fetchUnresolvedQueries(): Promise<UnresolvedQueryItem[]> {
 export async function updateUnresolvedQueryStatus(
   id: string,
   status: 'unreviewed' | 'resolved' | 'ignored'
-): Promise<{ success: boolean; id: string; status: string }> {
+): Promise<{ success: boolean; id: string; status: string; errorMessage?: string }> {
   if (typeof window !== 'undefined') {
     try {
       return await httpClient.patch<{ success: boolean; id: string; status: string }>('/api/gaps', {
         id,
         status,
       });
-    } catch {
-      // Fallback
+    } catch (err: unknown) {
+      if (err instanceof HttpError && err.status >= 400) {
+        const errBody = err.data as Record<string, any> | null;
+        return {
+          success: false,
+          id,
+          status,
+          errorMessage: errBody?.error || errBody?.message || err.message,
+        };
+      }
+      return {
+        success: false,
+        id,
+        status,
+        errorMessage: 'Không kết nối được tới API /api/gaps.',
+      };
     }
   }
   return { success: true, id, status };

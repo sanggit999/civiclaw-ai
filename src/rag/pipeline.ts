@@ -64,12 +64,14 @@ export class GroundedRagPipeline implements IRagPipeline {
     // Nếu không tìm thấy căn cứ hoặc điểm tin cậy < 0.65 -> TUYỆT ĐỐI KHÔNG GỌI LLM
     // =========================================================================
     if (topScore < threshold || matchedItems.length === 0) {
-      // Tự động ghi nhận câu hỏi chưa có căn cứ vào hàng đợi để quản trị viên bổ sung luật
-      try {
-        await this.gapRecorder.recordQuery(request.query, request.domain ?? 'OTHER');
-      } catch (gapError) {
-        // Phòng vệ sự cố mạng/DB: Không làm sập request người dùng nếu ghi gap thất bại
-        console.warn('[GroundedRagPipeline] Ghi nhận khoảng trống tri thức thất bại:', gapError);
+      // Tự động ghi nhận câu hỏi chưa có căn cứ vào hàng đợi (bỏ qua ở Vòng 1 nếu Agent vẫn còn lượt Query Rewrite Retry)
+      if (!request.skipGapRecording) {
+        try {
+          await this.gapRecorder.recordQuery(request.query, request.domain ?? 'OTHER');
+        } catch (gapError) {
+          // Phòng vệ sự cố mạng/DB: Không làm sập request người dùng nếu ghi gap thất bại
+          console.warn('[GroundedRagPipeline] Ghi nhận khoảng trống tri thức thất bại:', gapError);
+        }
       }
 
       return {
