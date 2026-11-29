@@ -27,6 +27,9 @@ export interface GatewayHealthResponse {
   llm: {
     configured: boolean;
     model: string;
+    fallbackModel?: string;
+    circuitState?: 'CLOSED' | 'OPEN' | 'HALF_OPEN';
+    consecutiveFailures?: number;
   };
 }
 
@@ -346,7 +349,10 @@ export async function fetchGatewayHealth(): Promise<GatewayHealthResponse> {
       },
       llm: {
         configured: raw?.llm?.configured ?? true,
-        model: raw?.llm?.model || 'Gemini 2.5 Flash',
+        model: raw?.llm?.model || 'Chưa cấu hình',
+        fallbackModel: raw?.llm?.fallbackModel,
+        circuitState: raw?.llm?.circuitState,
+        consecutiveFailures: raw?.llm?.consecutiveFailures,
       },
     };
   } catch (error) {

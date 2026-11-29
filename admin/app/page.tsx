@@ -369,15 +369,22 @@ export default function DashboardPage() {
           <StatCard
             icon="🧠"
             title="Mô hình LLM Phục Vụ"
-            value="Gemini 2.5"
-            unit="Flash"
-            subtitle="100% Căn cứ pháp lý • Zero Bịa đặt (No Hallucination)"
-            badgeLabel="Google DeepMind"
-            badgeVariant="blue"
-            progress={100}
-            progressVariant="accent"
-            trendLabel="Thời gian thực"
-            trendPositive={true}
+            value={health?.llm?.model || (loading ? 'Đang tải...' : 'Chưa kết nối')}
+            subtitle={
+              health?.llm?.fallbackModel
+                ? `Dự phòng: ${health.llm.fallbackModel} • 100% Căn cứ pháp lý`
+                : '100% Căn cứ pháp lý • Zero Bịa đặt (No Hallucination)'
+            }
+            badgeLabel={
+              health?.llm?.circuitState
+                ? `Circuit: ${health.llm.circuitState}`
+                : 'Google DeepMind'
+            }
+            badgeVariant={health?.llm?.circuitState === 'OPEN' ? 'warning' : 'blue'}
+            progress={health?.llm?.circuitState === 'OPEN' ? 40 : 100}
+            progressVariant={health?.llm?.circuitState === 'OPEN' ? 'warning' : 'accent'}
+            trendLabel={health?.llm?.circuitState === 'OPEN' ? 'Extractive Mode' : 'Thời gian thực'}
+            trendPositive={health?.llm?.circuitState !== 'OPEN'}
           />
         </StackItem>
       </HStack>
