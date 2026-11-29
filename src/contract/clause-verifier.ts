@@ -2,6 +2,7 @@ import { ClauseAuditFinding, ContractCategory, ContractClause, RiskLevel } from 
 import { ContractPolicy } from './policy-types.js';
 import { StatutoryLimitChecker } from './statutory-limit-checker.js';
 import { DEFAULT_LABOR_POLICY, DEFAULT_LOAN_POLICY, DEFAULT_RENTAL_POLICY } from './policy-provider.js';
+import { removeVietnameseDiacritics } from '../search/gap-queue.js';
 
 /**
  * Tầng Đánh giá Tính Pháp lý & Rủi ro 3 Mức cho Điều khoản Hợp đồng
@@ -33,6 +34,11 @@ export class ClauseLegalityVerifier {
 
     const fullText = `${clause.title}\n${clause.text}`;
     const lower = fullText.toLowerCase();
+    const folded = removeVietnameseDiacritics(lower);
+    const hasKw = (kw: string) => {
+      const kLower = kw.toLowerCase();
+      return lower.includes(kLower) || folded.includes(removeVietnameseDiacritics(kLower));
+    };
 
     const violations: string[] = [];
     const reasons: string[] = [];
@@ -64,21 +70,28 @@ export class ClauseLegalityVerifier {
     // 1. Kiểm tra các giới hạn định lượng qua các rules trong policy.limits
     for (const limitRule of policy.limits) {
       if (limitRule.metric === 'probation_days') {
-        if (clause.category === 'PROBATION' || lower.includes('thử việc')) {
+        if (clause.category === 'PROBATION' || hasKw('thử việc')) {
           const check = StatutoryLimitChecker.checkLaborProbation(fullText, limitRule);
           if (check.isViolation) {
             registerViolation(check.riskLevel, check.statutoryCitation, check.reason, check.suggestedWording);
           }
         }
+      } else if (limitRule.metric === 'probation_salary_min') {
+        if (clause.category === 'PROBATION' || hasKw('thử việc')) {
+          const check = StatutoryLimitChecker.checkProbationSalaryMin(fullText, limitRule);
+          if (check.isViolation) {
+            registerViolation(check.riskLevel, check.statutoryCitation, check.reason, check.suggestedWording);
+          }
+        }
       } else if (limitRule.metric === 'loan_interest_annual') {
-        if (policy.category === 'civil_loan' || lower.includes('lãi suất') || lower.includes('tiền lãi')) {
+        if (policy.category === 'civil_loan' || hasKw('lãi suất') || hasKw('tiền lãi')) {
           const check = StatutoryLimitChecker.checkCivilLoanInterest(fullText, limitRule);
           if (check.isViolation) {
             registerViolation(check.riskLevel, check.statutoryCitation, check.reason, check.suggestedWording);
           }
         }
       } else if (limitRule.metric === 'advance_notice_penalty') {
-        if (clause.category === 'TERMINATION' || lower.includes('chấm dứt') || lower.includes('nghỉ việc')) {
+        if (clause.category === 'TERMINATION' || hasKw('chấm dứt') || hasKw('nghỉ việc')) {
           const check = StatutoryLimitChecker.checkAdvanceNotice(fullText, limitRule);
           if (check.isViolation) {
             registerViolation(check.riskLevel, check.statutoryCitation, check.reason, check.suggestedWording);
@@ -90,18 +103,18 @@ export class ClauseLegalityVerifier {
     // 2. Kiểm tra các quy tắc cấm/bất lợi trong policy.prohibitions
     for (const prohibition of policy.prohibitions) {
       // Tiền kiểm tra phủ định (Negative Guard): nếu có từ khóa phủ định thì bỏ qua
-      const isNegated = prohibition.negativeKeywords?.some((negKw) => lower.includes(negKw.toLowerCase()));
+      const isNegated = prohibition.negativeKeywords?.some((negKw) => hasKw(negKw));
       if (isNegated) {
         continue;
       }
 
       // Kiểm tra từ khóa chính
-      const hasPrimary = prohibition.keywords.some((kw) => lower.includes(kw.toLowerCase()));
+      const hasPrimary = prohibition.keywords.some((kw) => hasKw(kw));
 
       // Kiểm tra từ khóa phụ (nếu có yêu cầu kết hợp)
       let isTriggered = false;
       if (prohibition.secondaryKeywords && prohibition.secondaryKeywords.length > 0) {
-        const hasSecondary = prohibition.secondaryKeywords.some((sk) => lower.includes(sk.toLowerCase()));
+        const hasSecondary = prohibition.secondaryKeywords.some((sk) => hasKw(sk));
         isTriggered = hasPrimary && hasSecondary;
       } else {
         isTriggered = hasPrimary;

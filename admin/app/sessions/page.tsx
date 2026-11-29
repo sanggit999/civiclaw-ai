@@ -332,6 +332,22 @@ export default function SessionsAuditPage() {
                           {msg.content}
                         </Text>
 
+                        {isUser && msg.standaloneQuery && (
+                          <HStack gap={2} vAlign="center" wrap="wrap">
+                            <Badge label="Truy vấn chuẩn hóa" variant="teal" />
+                            <Text
+                              type="supporting"
+                              style={{
+                                fontSize: '12px',
+                                fontFamily: 'var(--font-family-code)',
+                                color: '#94A3B8',
+                              }}
+                            >
+                              {msg.standaloneQuery}
+                            </Text>
+                          </HStack>
+                        )}
+
                         {/* Danh sách thẻ trích dẫn nguồn luật */}
                         {!isUser && msg.citations && msg.citations.length > 0 && (
                           <VStack
@@ -355,13 +371,20 @@ export default function SessionsAuditPage() {
                               CĂN CỨ PHÁP LÝ ĐỐI SOÁT:
                             </Text>
                             <HStack gap={2} wrap="wrap">
-                              {msg.citations.map((c, i) => (
-                                <Badge
-                                  key={i}
-                                  label={`${c.documentNumber || ''} ${c.articleNumber || ''} ${c.clauseNumber || ''}`.trim() || 'Văn bản luật'}
-                                  variant="teal"
-                                />
-                              ))}
+                              {msg.citations.map((c, i) => {
+                                const citationLabel =
+                                  c.fullReference ||
+                                  [
+                                    c.point,
+                                    c.clause || c.clauseNumber,
+                                    c.article || c.articleNumber,
+                                    c.docNumber || c.documentNumber,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' ') ||
+                                  'Văn bản luật';
+                                return <Badge key={i} label={citationLabel} variant="teal" />;
+                              })}
                             </HStack>
                           </VStack>
                         )}

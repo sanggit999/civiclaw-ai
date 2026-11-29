@@ -16,53 +16,182 @@ import {
 import { fetchSystemConfigs, updateSystemConfig } from '@/lib/api-client';
 import { PageContainer } from '@/components/PageContainer';
 
+const DEFAULT_CONFIG_FORM = {
+  keywordWeight: '0.25',
+  unigramWeight: '0.35',
+  bigramWeight: '0.40',
+  citationArticleBonus: '0.35',
+  citationDocBonus: '0.15',
+  confidenceThreshold: '0.65',
+  minQueryLength: '3',
+  stopWords: [
+    'là', 'và', 'hoặc', 'thì', 'mà', 'của', 'ở', 'tại', 'trong', 'khi',
+    'bị', 'được', 'cho', 'về', 'này', 'đó', 'gì', 'bao', 'nhiêu', 'mấy',
+    'các', 'những', 'một', 'cái', 'quy', 'định', 'theo',
+  ],
+};
+
+function parseNonNegativeNumber(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const num = Number(trimmed);
+  if (!Number.isFinite(num) || num < 0) return null;
+  return num;
+}
+
 export default function SystemConfigsPage() {
-  const [vectorWeight, setVectorWeight] = useState('0.70');
-  const [textWeight, setTextWeight] = useState('0.30');
-  const [confidenceThreshold, setConfidenceThreshold] = useState('0.65');
+  const [keywordWeight, setKeywordWeight] = useState(DEFAULT_CONFIG_FORM.keywordWeight);
+  const [unigramWeight, setUnigramWeight] = useState(DEFAULT_CONFIG_FORM.unigramWeight);
+  const [bigramWeight, setBigramWeight] = useState(DEFAULT_CONFIG_FORM.bigramWeight);
+  const [citationArticleBonus, setCitationArticleBonus] = useState(DEFAULT_CONFIG_FORM.citationArticleBonus);
+  const [citationDocBonus, setCitationDocBonus] = useState(DEFAULT_CONFIG_FORM.citationDocBonus);
+  const [confidenceThreshold, setConfidenceThreshold] = useState(DEFAULT_CONFIG_FORM.confidenceThreshold);
+  const [minQueryLength, setMinQueryLength] = useState(DEFAULT_CONFIG_FORM.minQueryLength);
+  const [stopWords, setStopWords] = useState<string[]>(DEFAULT_CONFIG_FORM.stopWords);
+  const [newStopWord, setNewStopWord] = useState('');
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     async function loadConfigs() {
       const configs = await fetchSystemConfigs();
-      const hybrid = configs.find((c) => c.key === 'hybrid_search_weights');
-      if (hybrid && typeof hybrid.value === 'object' && hybrid.value !== null) {
-        const val = hybrid.value as Record<string, number>;
-        if (val.vector_weight !== undefined) setVectorWeight(String(val.vector_weight));
-        if (val.text_weight !== undefined) setTextWeight(String(val.text_weight));
+
+      const weightsCfg = configs.find((c) => c.key === 'search_weights');
+      if (weightsCfg && typeof weightsCfg.value === 'object' && weightsCfg.value !== null) {
+        const val = weightsCfg.value as Record<string, number>;
+        if (val.keyword !== undefined) setKeywordWeight(String(val.keyword));
+        if (val.unigram !== undefined) setUnigramWeight(String(val.unigram));
+        if (val.bigram !== undefined) setBigramWeight(String(val.bigram));
+        if (val.citationArticleBonus !== undefined) setCitationArticleBonus(String(val.citationArticleBonus));
+        if (val.citationDocBonus !== undefined) setCitationDocBonus(String(val.citationDocBonus));
       }
+
       const confThresh = configs.find((c) => c.key === 'confidence_threshold');
       if (confThresh && typeof confThresh.value === 'number') {
         setConfidenceThreshold(String(confThresh.value));
+      }
+
+      const minLenCfg = configs.find((c) => c.key === 'min_query_length');
+      if (minLenCfg && typeof minLenCfg.value === 'number') {
+        setMinQueryLength(String(minLenCfg.value));
+      }
+
+      const stopWordsCfg = configs.find(
+        (c) => c.key === 'stop_words' || c.key === 'stop_words_vietnamese'
+      );
+      if (stopWordsCfg && Array.isArray(stopWordsCfg.value)) {
+        const cleaned = stopWordsCfg.value
+          .map((item) => String(item).trim())
+          .filter((item) => item.length > 0);
+        if (cleaned.length > 0) {
+          setStopWords(cleaned);
+        }
       }
     }
     loadConfigs();
   }, []);
 
+  const handleAddStopWord = () => {
+    const clean = newStopWord.trim().toLowerCase();
+    if (!clean || stopWords.includes(clean)) return;
+    setStopWords((prev) => [...prev, clean]);
+    setNewStopWord('');
+  };
+
+  const handleRemoveStopWord = (word: string) => {
+    setStopWords((prev) => prev.filter((w) => w !== word));
+  };
+
   const handleSave = async () => {
+    setSavedMessage(null);
+    setErrorMessage(null);
+
+    const kw = parseNonNegativeNumber(keywordWeight);
+    const uni = parseNonNegativeNumber(unigramWeight);
+    const bi = parseNonNegativeNumber(bigramWeight);
+    const art = parseNonNegativeNumber(citationArticleBonus);
+    const doc = parseNonNegativeNumber(citationDocBonus);
+    const thresh = parseNonNegativeNumber(confidenceThreshold);
+    const minLen = Number(minQueryLength.trim());
+
+    if (kw === null || uni === null || bi === null || art === null || doc === null) {
+      setErrorMessage('Các trọng số tìm kiếm phải là số không âm hợp lệ (chấp nhận >= 0).');
+      return;
+    }
+    if (thresh === null || thresh <= 0 || thresh > 1) {
+      setErrorMessage('Ngưỡng tự tin (`confidence_threshold`) phải nằm trong khoảng (0, 1].');
+      return;
+    }
+    if (!Number.isInteger(minLen) || minLen < 1 || minLen > 50) {
+      setErrorMessage('Độ dài tối thiểu (`min_query_length`) phải là số nguyên từ 1 đến 50.');
+      return;
+    }
+    if (stopWords.length === 0) {
+      setErrorMessage('Danh sách từ dừng (`stop_words`) không được để trống.');
+      return;
+    }
+
     setSaving(true);
-    await updateSystemConfig('hybrid_search_weights', {
-      vector_weight: parseFloat(vectorWeight),
-      text_weight: parseFloat(textWeight),
-    });
-    await updateSystemConfig('confidence_threshold', parseFloat(confidenceThreshold));
-    setSaving(false);
-    setSavedMessage('Cấu hình hệ thống đã được cập nhật thành công và đồng bộ tới Gateway!');
+    try {
+      const results = await Promise.all([
+        updateSystemConfig('search_weights', {
+          keyword: kw,
+          unigram: uni,
+          bigram: bi,
+          citationArticleBonus: art,
+          citationDocBonus: doc,
+        }),
+        updateSystemConfig('confidence_threshold', thresh),
+        updateSystemConfig('min_query_length', minLen),
+        updateSystemConfig('stop_words', stopWords),
+      ]);
+
+      const failed = results.find((r) => !r.success);
+      if (failed) {
+        setErrorMessage(failed.errorMessage || `Lưu khóa "${failed.key}" thất bại.`);
+        return;
+      }
+
+      const reloaded = results.some((r) => r.gatewayReloaded);
+      setSavedMessage(
+        reloaded
+          ? 'Cấu hình động đã được lưu lên Supabase và hot-reload trực tiếp vào Central API Gateway!'
+          : 'Cấu hình động đã được lưu lên Supabase (Gateway sẽ nạp lại tự động khi trực tuyến).'
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleReset = () => {
-    setVectorWeight('0.70');
-    setTextWeight('0.30');
-    setConfidenceThreshold('0.70');
+    setKeywordWeight(DEFAULT_CONFIG_FORM.keywordWeight);
+    setUnigramWeight(DEFAULT_CONFIG_FORM.unigramWeight);
+    setBigramWeight(DEFAULT_CONFIG_FORM.bigramWeight);
+    setCitationArticleBonus(DEFAULT_CONFIG_FORM.citationArticleBonus);
+    setCitationDocBonus(DEFAULT_CONFIG_FORM.citationDocBonus);
+    setConfidenceThreshold(DEFAULT_CONFIG_FORM.confidenceThreshold);
+    setMinQueryLength(DEFAULT_CONFIG_FORM.minQueryLength);
+    setStopWords(DEFAULT_CONFIG_FORM.stopWords);
     setSavedMessage(null);
+    setErrorMessage(null);
   };
 
   return (
     <PageContainer
       title="Cấu Hình Động Hệ Thống (System Configs)"
-      description="Quản trị các tham số tính toán của thuật toán Hybrid Search, ngưỡng lọc trích dẫn và bộ từ dừng tiếng Việt."
+      description="Quản trị đồng bộ các tham số thuật toán tìm kiếm Auto-IDF (`search_weights`), ngưỡng tin cậy, độ dài tối thiểu và bộ từ dừng từ Supabase `system_configs`."
     >
+      {errorMessage && (
+        <Banner
+          status="warning"
+          title="Không Thể Lưu Cấu Hình"
+          description={errorMessage}
+          isDismissable
+          onDismiss={() => setErrorMessage(null)}
+        />
+      )}
+
       {savedMessage && (
         <Banner
           status="success"
@@ -73,7 +202,7 @@ export default function SystemConfigsPage() {
         />
       )}
 
-      {/* Card 1: Trọng số Hybrid Search */}
+      {/* Card 1: Trọng số Tìm kiếm Luật (search_weights - Spec 014) */}
       <Card
         padding={4}
         style={{
@@ -86,37 +215,64 @@ export default function SystemConfigsPage() {
           <HStack gap={2} vAlign="center">
             <StackItem size="fill">
               <Heading level={3} style={{ fontSize: '16px', fontWeight: 600, color: '#F8FAFC', margin: 0 }}>
-                1. Trọng Số Kết Hợp Hybrid Search
+                1. Trọng Số Thuật Toán Tìm Kiếm (`search_weights`)
               </Heading>
             </StackItem>
-            <Badge label="Vector + FTS" variant="teal" />
+            <Badge label="Auto-IDF + Bigram + Citation" variant="teal" />
           </HStack>
           <Text type="supporting" style={{ fontSize: '13px', color: '#94A3B8' }}>
-            Tổng trọng số của Vector Search (ngữ nghĩa) và Full-Text Search tsvector (từ khóa chính xác) cần xấp xỉ bằng 1.0.
+            Đồng bộ trực tiếp với bảng `system_configs` và `LegalSearchEngine.updateConfig()` qua API hot-reload.
           </Text>
 
-          <HStack gap={4} wrap="wrap">
+          <HStack gap={3} wrap="wrap">
             <StackItem size="fill">
               <TextInput
-                label="Trọng số Ngữ nghĩa (Vector Weight)"
-                description="Hệ số ưu tiên cho tìm kiếm vector 768 chiều (0.0 -> 1.0)"
-                value={vectorWeight}
-                onChange={setVectorWeight}
+                label="Keyword Weight (`keyword`)"
+                description="Trọng số từ khóa chuyên ngành (mặc định 0.25)"
+                value={keywordWeight}
+                onChange={setKeywordWeight}
               />
             </StackItem>
             <StackItem size="fill">
               <TextInput
-                label="Trọng số Từ khóa (FTS Text Weight)"
-                description="Hệ số ưu tiên cho tìm kiếm toàn văn tiếng Việt (0.0 -> 1.0)"
-                value={textWeight}
-                onChange={setTextWeight}
+                label="Unigram Auto-IDF Weight (`unigram`)"
+                description="Trọng số độ bao phủ từ đơn IDF (mặc định 0.35)"
+                value={unigramWeight}
+                onChange={setUnigramWeight}
+              />
+            </StackItem>
+            <StackItem size="fill">
+              <TextInput
+                label="Bigram Phrase Weight (`bigram`)"
+                description="Trọng số cụm 2 từ ghép tiếng Việt (mặc định 0.40)"
+                value={bigramWeight}
+                onChange={setBigramWeight}
+              />
+            </StackItem>
+          </HStack>
+
+          <HStack gap={3} wrap="wrap">
+            <StackItem size="fill">
+              <TextInput
+                label="Citation Article Bonus (`citationArticleBonus`)"
+                description="Điểm thưởng khi tra cứu đích danh Điều luật (mặc định 0.35)"
+                value={citationArticleBonus}
+                onChange={setCitationArticleBonus}
+              />
+            </StackItem>
+            <StackItem size="fill">
+              <TextInput
+                label="Citation Doc Bonus (`citationDocBonus`)"
+                description="Điểm thưởng khi tra cứu đúng số hiệu văn bản (mặc định 0.15)"
+                value={citationDocBonus}
+                onChange={setCitationDocBonus}
               />
             </StackItem>
           </HStack>
         </VStack>
       </Card>
 
-      {/* Card 2: Ngưỡng tự tin trích dẫn pháp lý */}
+      {/* Card 2: Ngưỡng tự tin & Độ dài tối thiểu */}
       <Card
         padding={4}
         style={{
@@ -129,25 +285,37 @@ export default function SystemConfigsPage() {
           <HStack gap={2} vAlign="center">
             <StackItem size="fill">
               <Heading level={3} style={{ fontSize: '16px', fontWeight: 600, color: '#F8FAFC', margin: 0 }}>
-                2. Ngưỡng Tự Tin Trích Dẫn Pháp Lý (Confidence Threshold)
+                2. Ngưỡng Tự Tin & Giới Hạn Đầu Vào (`confidence_threshold` & `min_query_length`)
               </Heading>
             </StackItem>
             <Badge label="Chống Bịa Đặt" variant="blue" />
           </HStack>
           <Text type="supporting" style={{ fontSize: '13px', color: '#94A3B8' }}>
-            Khi điểm tương đồng cao nhất của kho luật thấp hơn ngưỡng này, trợ lý AI sẽ từ chối suy đoán và chuyển câu hỏi sang hàng đợi Knowledge Gaps.
+            Nếu độ khớp cao nhất thấp hơn ngưỡng tin cậy hoặc câu hỏi ngắn hơn độ dài tối thiểu, hệ thống kích hoạt Fallback Guard an toàn.
           </Text>
 
-          <TextInput
-            label="Ngưỡng tự tin tối thiểu (0.50 -> 0.95)"
-            description="Mặc định khuyến nghị: 0.70 để đảm bảo nguyên tắc 100% Grounded"
-            value={confidenceThreshold}
-            onChange={setConfidenceThreshold}
-          />
+          <HStack gap={4} wrap="wrap">
+            <StackItem size="fill">
+              <TextInput
+                label="Ngưỡng tự tin tối thiểu (`confidence_threshold`)"
+                description="Khuyến nghị: 0.65 (trong khoảng 0.50 -> 0.95)"
+                value={confidenceThreshold}
+                onChange={setConfidenceThreshold}
+              />
+            </StackItem>
+            <StackItem size="fill">
+              <TextInput
+                label="Độ dài truy vấn tối thiểu (`min_query_length`)"
+                description="Số ký tự tối thiểu để chạy tìm kiếm (mặc định: 3)"
+                value={minQueryLength}
+                onChange={setMinQueryLength}
+              />
+            </StackItem>
+          </HStack>
         </VStack>
       </Card>
 
-      {/* Card 3: Bộ từ dừng Stop Words tiếng Việt */}
+      {/* Card 3: Bộ từ dừng Stop Words tiếng Việt động */}
       <Card
         padding={4}
         style={{
@@ -160,31 +328,44 @@ export default function SystemConfigsPage() {
           <HStack gap={2} vAlign="center">
             <StackItem size="fill">
               <Heading level={3} style={{ fontSize: '16px', fontWeight: 600, color: '#F8FAFC', margin: 0 }}>
-                3. Bộ Lọc Từ Dừng Tiếng Việt (Vietnamese Stop Words)
+                3. Bộ Lọc Từ Dừng Tiếng Việt (`stop_words`)
               </Heading>
             </StackItem>
-            <Badge label="Tiền xử lý FTS" variant="neutral" />
+            <Badge label={`${stopWords.length} từ đang nạp từ DB`} variant="teal" />
           </HStack>
           <Text type="supporting" style={{ fontSize: '13px', color: '#94A3B8' }}>
-            Các hư từ phổ biến được loại bỏ trước khi chuyển câu hỏi sang định dạng `to_tsquery(&#39;vietnamese&#39;, ...)` trong PostgreSQL.
+            Danh sách hư từ động được nạp trực tiếp từ bảng `system_configs`. Nhấn nút xóa trên từng từ hoặc thêm từ mới bên dưới.
           </Text>
           <HStack gap={2} wrap="wrap">
-            {['là', 'của', 'những', 'các', 'được', 'cho', 'với', 'trong', 'về', 'tại', 'như', 'khi', 'nào', 'sao'].map((w) => (
-              <Badge key={w} label={w} variant="neutral" />
+            {stopWords.map((w) => (
+              <Button
+                key={w}
+                label={`${w} ×`}
+                variant="ghost"
+                size="sm"
+                onClick={() => handleRemoveStopWord(w)}
+              />
             ))}
+          </HStack>
+          <HStack gap={2} vAlign="end" wrap="wrap">
+            <StackItem size="fill">
+              <TextInput
+                label="Thêm từ dừng mới"
+                description="Nhập 1 hư từ tiếng Việt (ví dụ: rằng, vậy...)"
+                value={newStopWord}
+                onChange={setNewStopWord}
+              />
+            </StackItem>
+            <Button label="Thêm từ dừng" variant="secondary" size="md" onClick={handleAddStopWord} />
           </HStack>
         </VStack>
       </Card>
 
       {/* Nút hành động */}
       <HStack gap={3} hAlign="end">
+        <Button label="Khôi phục mặc định" variant="secondary" onClick={handleReset} />
         <Button
-          label="Khôi phục mặc định"
-          variant="secondary"
-          onClick={handleReset}
-        />
-        <Button
-          label={saving ? 'Đang lưu...' : 'Lưu thay đổi cấu hình'}
+          label={saving ? 'Đang lưu & Hot-reload...' : 'Lưu thay đổi cấu hình'}
           variant="primary"
           onClick={handleSave}
         />

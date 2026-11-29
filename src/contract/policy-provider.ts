@@ -23,6 +23,16 @@ export const DEFAULT_LABOR_POLICY: ContractPolicy = {
         'Đề nghị sửa đổi thời gian thử việc thành tối đa không quá {threshold} ngày theo quy định tại {citation}.',
     },
     {
+      metric: 'probation_salary_min',
+      threshold: 85,
+      unit: 'percent',
+      statutoryCitation: 'Điều 26 Bộ luật Lao động 2019',
+      reasonTemplate:
+        'Tiền lương thử việc ({value}% mức lương chính thức) thấp hơn mức tối thiểu {threshold}% theo quy định tại {citation}.',
+      suggestedWordingTemplate:
+        'Đề nghị điều chỉnh tiền lương trong thời gian thử việc ít nhất bằng {threshold}% mức lương của công việc đó theo {citation}.',
+    },
+    {
       metric: 'advance_notice_penalty',
       threshold: 0,
       unit: 'days',

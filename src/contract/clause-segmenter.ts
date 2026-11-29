@@ -1,4 +1,5 @@
 import { ContractCategory, ContractClause } from './types.js';
+import { removeVietnameseDiacritics } from '../search/gap-queue.js';
 
 /**
  * Bộ Phân đoạn Hợp đồng & Nhận diện Điều khoản
@@ -13,35 +14,36 @@ export class ClauseSegmenter {
       return 'general_civil';
     }
 
-    const lower = text.toLowerCase();
+    const folded = removeVietnameseDiacritics(text.toLowerCase());
 
     // 1. Nhận diện Hợp đồng Lao động
     if (
-      lower.includes('hợp đồng lao động') ||
-      lower.includes('thỏa thuận thử việc') ||
-      lower.includes('người sử dụng lao động') ||
-      (lower.includes('tiền lương') && lower.includes('thử việc'))
+      folded.includes('hop dong lao dong') ||
+      folded.includes('thoa thuan thu viec') ||
+      folded.includes('nguoi su dung lao dong') ||
+      (folded.includes('tien luong') && folded.includes('thu viec')) ||
+      folded.includes('thu viec')
     ) {
       return 'labor';
     }
 
     // 2. Nhận diện Hợp đồng Thuê nhà / Thuê phòng trọ
     if (
-      lower.includes('thuê nhà') ||
-      lower.includes('thuê phòng trọ') ||
-      lower.includes('thuê căn hộ') ||
-      lower.includes('bên cho thuê') ||
-      (lower.includes('tiền thuê') && lower.includes('đặt cọc'))
+      folded.includes('thue nha') ||
+      folded.includes('thue phong tro') ||
+      folded.includes('thue can ho') ||
+      folded.includes('ben cho thue') ||
+      (folded.includes('tien thue') && folded.includes('dat coc'))
     ) {
       return 'rental';
     }
 
     // 3. Nhận diện Hợp đồng Vay nợ / Mượn tài sản
     if (
-      lower.includes('vay tiền') ||
-      lower.includes('mượn nợ') ||
-      lower.includes('bên vay') ||
-      (lower.includes('lãi suất') && lower.includes('khoản vay'))
+      folded.includes('vay tien') ||
+      folded.includes('muon no') ||
+      folded.includes('ben vay') ||
+      (folded.includes('lai suat') && folded.includes('khoan vay'))
     ) {
       return 'civil_loan';
     }
@@ -58,8 +60,8 @@ export class ClauseSegmenter {
     }
 
     const trimmed = rawText.trim();
-    // Regex tìm các mốc "Điều X[:\.]?" hỗ trợ cả số Ả Rập (1, 2) và số La Mã (I, II, III...)
-    const articleRegex = /(?:^|\n)\s*(Điều\s+(?:\d+|[IVXLCDMivxlcdm]+)[:\.]?[^\n]*)/gi;
+    // Regex tìm các mốc "Điều X[:\.]?" hoặc không dấu "Dieu X[:\.]?" hỗ trợ số Ả Rập & La Mã
+    const articleRegex = /(?:^|\n)\s*((?:Điều|Dieu)\s+(?:\d+|[IVXLCDMivxlcdm]+)[:\.]?[^\n]*)/gi;
     const matches: { index: number; fullMatch: string; title: string }[] = [];
 
     let match: RegExpExecArray | null;
@@ -106,8 +108,8 @@ export class ClauseSegmenter {
         bodyText = rawClauseText.substring(firstLineEnd + 1).trim();
       }
 
-      // Trích xuất số điều để làm ID: "Điều 2: ..." -> "dieu-2" hoặc "Điều II: ..." -> "dieu-ii"
-      const numberMatch = /Điều\s+(\d+|[IVXLCDMivxlcdm]+)/i.exec(title);
+      // Trích xuất số điều để làm ID: "Điều 2: ..." -> "dieu-2" hoặc "Dieu II: ..." -> "dieu-ii"
+      const numberMatch = /(?:Điều|Dieu)\s+(\d+|[IVXLCDMivxlcdm]+)/i.exec(title);
       const clauseId = numberMatch ? `dieu-${numberMatch[1].toLowerCase()}` : `dieu-${i + 1}`;
 
       const clauseCategory = this.classifyClauseContent(title, rawClauseText);
@@ -129,64 +131,64 @@ export class ClauseSegmenter {
    * Ưu tiên tiêu đề trước, sau đó tới toàn văn nội dung.
    */
   private static classifyClauseContent(titleOrContent: string, fullContent?: string): string {
-    const textToCheck = `${titleOrContent} ${fullContent || ''}`.toLowerCase();
-    const titleLower = titleOrContent.toLowerCase();
+    const foldedAll = removeVietnameseDiacritics(`${titleOrContent} ${fullContent || ''}`.toLowerCase());
+    const foldedTitle = removeVietnameseDiacritics(titleOrContent.toLowerCase());
 
     // 1. Kiểm tra tiêu đề (Title Signal có độ tin cậy cao nhất)
-    if (titleLower.includes('chấm dứt') || titleLower.includes('nghỉ việc') || titleLower.includes('thanh lý')) {
+    if (foldedTitle.includes('cham dut') || foldedTitle.includes('nghi viec') || foldedTitle.includes('thanh ly')) {
       return 'TERMINATION';
     }
-    if (titleLower.includes('thử việc')) {
+    if (foldedTitle.includes('thu viec')) {
       return 'PROBATION';
     }
-    if (titleLower.includes('giá thuê') || titleLower.includes('tiền thuê')) {
+    if (foldedTitle.includes('gia thue') || foldedTitle.includes('tien thue')) {
       return 'RENTAL_PRICE';
     }
-    if (titleLower.includes('đặt cọc') || titleLower.includes('tiền cọc')) {
+    if (foldedTitle.includes('dat coc') || foldedTitle.includes('tien coc')) {
       return 'DEPOSIT';
     }
-    if (titleLower.includes('tiền lương') || titleLower.includes('thù lao') || titleLower.includes('phụ cấp') || titleLower.includes('thu nhập')) {
+    if (foldedTitle.includes('tien luong') || foldedTitle.includes('thu lao') || foldedTitle.includes('phu cap') || foldedTitle.includes('thu nhap')) {
       return 'COMPENSATION_SALARY';
     }
-    if (titleLower.includes('kỷ luật') || titleLower.includes('xử lý vi phạm')) {
+    if (foldedTitle.includes('ky luat') || foldedTitle.includes('xu ly vi pham')) {
       return 'DISCIPLINE_PENALTY';
     }
-    if (titleLower.includes('thời giờ làm việc') || titleLower.includes('nghỉ ngơi') || titleLower.includes('ca làm việc')) {
+    if (foldedTitle.includes('thoi gio lam viec') || foldedTitle.includes('nghi ngoi') || foldedTitle.includes('ca lam viec')) {
       return 'WORKING_HOURS';
     }
-    if (titleLower.includes('bảo mật') || titleLower.includes('bí mật kinh doanh') || titleLower.includes('không cạnh tranh')) {
+    if (foldedTitle.includes('bao mat') || foldedTitle.includes('bi mat kinh doanh') || foldedTitle.includes('khong canh tranh')) {
       return 'CONFIDENTIALITY';
     }
-    if (titleLower.includes('bảo hiểm xã hội') || titleLower.includes('bhxh') || titleLower.includes('bhyt')) {
+    if (foldedTitle.includes('bao hiem xa hoi') || foldedTitle.includes('bhxh') || foldedTitle.includes('bhyt')) {
       return 'SOCIAL_INSURANCE';
     }
 
     // 2. Kiểm tra toàn văn nếu tiêu đề không rõ
-    if (textToCheck.includes('chấm dứt hợp đồng') || textToCheck.includes('đơn phương chấm dứt')) {
+    if (foldedAll.includes('cham dut hop dong') || foldedAll.includes('don phuong cham dut')) {
       return 'TERMINATION';
     }
-    if (textToCheck.includes('thử việc')) {
+    if (foldedAll.includes('thu viec')) {
       return 'PROBATION';
     }
-    if (textToCheck.includes('đặt cọc') || textToCheck.includes('tiền cọc')) {
+    if (foldedAll.includes('dat coc') || foldedAll.includes('tien coc')) {
       return 'DEPOSIT';
     }
-    if (textToCheck.includes('giá thuê') || textToCheck.includes('tiền thuê')) {
+    if (foldedAll.includes('gia thue') || foldedAll.includes('tien thue')) {
       return 'RENTAL_PRICE';
     }
-    if (textToCheck.includes('tiền lương') || textToCheck.includes('thù lao') || textToCheck.includes('phụ cấp')) {
+    if (foldedAll.includes('tien luong') || foldedAll.includes('thu lao') || foldedAll.includes('phu cap') || foldedAll.includes('luong')) {
       return 'COMPENSATION_SALARY';
     }
-    if (textToCheck.includes('kỷ luật') || textToCheck.includes('phạt tiền') || textToCheck.includes('bồi thường')) {
+    if (foldedAll.includes('ky luat') || foldedAll.includes('phat tien') || foldedAll.includes('boi thuong')) {
       return 'DISCIPLINE_PENALTY';
     }
-    if (textToCheck.includes('thời giờ làm việc') || textToCheck.includes('nghỉ ngơi') || textToCheck.includes('ca làm việc')) {
+    if (foldedAll.includes('thoi gio lam viec') || foldedAll.includes('nghi ngoi') || foldedAll.includes('ca lam viec')) {
       return 'WORKING_HOURS';
     }
-    if (textToCheck.includes('bảo mật') || textToCheck.includes('bí mật kinh doanh') || textToCheck.includes('không cạnh tranh')) {
+    if (foldedAll.includes('bao mat') || foldedAll.includes('bi mat kinh doanh') || foldedAll.includes('khong canh tranh')) {
       return 'CONFIDENTIALITY';
     }
-    if (textToCheck.includes('bảo hiểm xã hội') || textToCheck.includes('bhxh') || textToCheck.includes('bhyt')) {
+    if (foldedAll.includes('bao hiem xa hoi') || foldedAll.includes('bhxh') || foldedAll.includes('bhyt')) {
       return 'SOCIAL_INSURANCE';
     }
 

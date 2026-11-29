@@ -1,5 +1,18 @@
 import { LimitCheckResult } from './types.js';
 import { StatutoryLimitRule } from './policy-types.js';
+import { removeVietnameseDiacritics } from '../search/gap-queue.js';
+
+function formatLimitMessage(
+  template: string | undefined,
+  fallback: string,
+  vars: { value?: string; threshold: string; citation: string }
+): string {
+  const raw = template ?? fallback;
+  return raw
+    .replace(/\{value\}/g, vars.value ?? '')
+    .replace(/\{threshold\}/g, vars.threshold)
+    .replace(/\{citation\}/g, vars.citation);
+}
 
 /**
  * Công cụ Kiểm tra Ngưỡng Luật định (Statutory Limit Checker)
@@ -11,45 +24,40 @@ export class StatutoryLimitChecker {
    * Kiểm tra thời gian thử việc theo quy tắc cấu hình động
    */
   static checkLaborProbation(text: string, rule?: StatutoryLimitRule): LimitCheckResult {
-    const lower = text.toLowerCase();
+    const folded = removeVietnameseDiacritics(text.toLowerCase());
     const thresholdDays = rule?.threshold ?? 60;
     const citation = rule?.statutoryCitation ?? 'Khoản 2 Điều 25 Bộ luật Lao động 2019';
 
-    // Neo chặt chẽ vào từ khóa "thử việc"
-    const probationRegex = /(?:thời\s+gian\s+)?thử\s+việc[^.\n\d]{0,35}?(\d+)\s*(ngày|tháng)/gi;
+    // Neo chặt chẽ vào từ khóa "thử việc" (hỗ trợ cả tiếng Việt có dấu & không dấu)
+    const probationRegex = /(?:thoi\s+gian\s+)?thu\s+viec[^.\n\d]{0,35}?(\d+)\s*(ngay|thang)/gi;
 
     let match: RegExpExecArray | null;
     let maxProbationDays = 0;
 
-    while ((match = probationRegex.exec(lower)) !== null) {
+    while ((match = probationRegex.exec(folded)) !== null) {
       const num = parseInt(match[1], 10);
       const unit = match[2].toLowerCase();
-      const days = unit === 'tháng' ? num * 30 : num;
+      const days = unit === 'thang' ? num * 30 : num;
       if (days > maxProbationDays) {
         maxProbationDays = days;
       }
     }
 
     if (maxProbationDays > thresholdDays) {
-      const reason = rule?.reasonTemplate
-        ? rule.reasonTemplate
-            .replace('{value}', maxProbationDays.toString())
-            .replace('{threshold}', thresholdDays.toString())
-            .replace('{citation}', citation)
-        : `Thời gian thử việc phát hiện (${maxProbationDays} ngày) vượt quá mức tối đa không quá ${thresholdDays} ngày theo quy định tại ${citation}.`;
-
-      const suggestedWording = rule?.suggestedWordingTemplate
-        ? rule.suggestedWordingTemplate
-            .replace('{threshold}', thresholdDays.toString())
-            .replace('{citation}', citation)
-        : `Đề nghị sửa đổi thời gian thử việc thành tối đa không quá ${thresholdDays} ngày theo quy định tại ${citation}.`;
-
       return {
         isViolation: true,
         riskLevel: 'RED_ILLEGAL',
         statutoryCitation: citation,
-        reason,
-        suggestedWording,
+        reason: formatLimitMessage(
+          rule?.reasonTemplate,
+          `Thời gian thử việc phát hiện (${maxProbationDays} ngày) vượt quá mức tối đa không quá ${thresholdDays} ngày theo quy định tại ${citation}.`,
+          { value: maxProbationDays.toString(), threshold: thresholdDays.toString(), citation }
+        ),
+        suggestedWording: formatLimitMessage(
+          rule?.suggestedWordingTemplate,
+          `Đề nghị sửa đổi thời gian thử việc thành tối đa không quá ${thresholdDays} ngày theo quy định tại ${citation}.`,
+          { threshold: thresholdDays.toString(), citation }
+        ),
       };
     }
 
@@ -62,42 +70,88 @@ export class StatutoryLimitChecker {
   }
 
   /**
+   * Kiểm tra mức lương thử việc tối thiểu (mặc định 85% lương chính thức - Điều 26 BLLĐ 2019)
+   */
+  static checkProbationSalaryMin(text: string, rule?: StatutoryLimitRule): LimitCheckResult {
+    const folded = removeVietnameseDiacritics(text.toLowerCase());
+    const thresholdPercent = rule?.threshold ?? 85;
+    const citation = rule?.statutoryCitation ?? 'Điều 26 Bộ luật Lao động 2019';
+
+    // Neo vào cụm lương thử việc hoặc tỷ lệ % mức lương chính thức, tránh khớp nhầm thuế/phụ cấp
+    const salaryRegex =
+      /(?:muc\s+luong|tien\s+luong|luong)(?:\s+trong\s+thoi\s+gian)?(?:\s+thu\s+viec)?[^.\n%\d]{0,28}?(?:bang|it\s+nhat|toi\s+thieu|la|=|:)?\s*(\d+(?:[\.,]\d+)?)\s*%\s*(?:muc\s+luong|luong|tien\s+luong)?/gi;
+
+    let match: RegExpExecArray | null;
+    let lowestPercent: number | null = null;
+
+    while ((match = salaryRegex.exec(folded)) !== null) {
+      const fullSnippet = match[0];
+      if (/(?:thue|bao\s+hiem|bhxh|bhyt|khau\s+tru)/.test(fullSnippet)) continue;
+      const val = parseFloat(match[1].replace(',', '.'));
+      if (lowestPercent === null || val < lowestPercent) {
+        lowestPercent = val;
+      }
+    }
+
+    if (lowestPercent !== null && lowestPercent < thresholdPercent) {
+      return {
+        isViolation: true,
+        riskLevel: 'RED_ILLEGAL',
+        statutoryCitation: citation,
+        reason: formatLimitMessage(
+          rule?.reasonTemplate,
+          `Tiền lương thử việc (${lowestPercent}% mức lương chính thức) thấp hơn mức tối thiểu ${thresholdPercent}% theo quy định tại ${citation}.`,
+          { value: lowestPercent.toString(), threshold: thresholdPercent.toString(), citation }
+        ),
+        suggestedWording: formatLimitMessage(
+          rule?.suggestedWordingTemplate,
+          `Đề nghị điều chỉnh tiền lương trong thời gian thử việc ít nhất bằng ${thresholdPercent}% mức lương của công việc đó theo ${citation}.`,
+          { threshold: thresholdPercent.toString(), citation }
+        ),
+      };
+    }
+
+    return {
+      isViolation: false,
+      riskLevel: 'GREEN_SAFE',
+      statutoryCitation: citation,
+      reason: 'Mức lương thử việc phù hợp quy định.',
+    };
+  }
+
+  /**
    * Kiểm tra trần lãi suất vay theo quy tắc cấu hình động
    */
   static checkCivilLoanInterest(text: string, rule?: StatutoryLimitRule): LimitCheckResult {
-    const lower = text.toLowerCase();
+    const folded = removeVietnameseDiacritics(text.toLowerCase());
     const thresholdPercent = rule?.threshold ?? 20;
     const citation = rule?.statutoryCitation ?? 'Khoản 1 Điều 468 Bộ luật Dân sự 2015';
 
-    // Neo vào từ khóa lãi suất / lãi vay / tiền lãi
-    const interestRegex = /(?:lãi\s+suất|mức\s+lãi|tiền\s+lãi|lãi\s+vay|lãi)[^.\n%\d]{0,35}?(\d+(?:[\.,]\d+)?)\s*%\s*(?:\/|\s*trên\s*|\s*mỗi\s*)?\s*(năm|tháng)?/gi;
+    // Neo vào từ khóa lãi suất / lãi vay / tiền lãi (hỗ trợ có dấu & không dấu)
+    const interestRegex =
+      /(?:lai\s+suat|muc\s+lai|tien\s+lai|lai\s+vay|lai)[^.\n%\d]{0,35}?(\d+(?:[\.,]\d+)?)\s*%\s*(?:\/|\s*tren\s*|\s*moi\s*)?\s*(nam|thang)?/gi;
 
     let match: RegExpExecArray | null;
-    while ((match = interestRegex.exec(lower)) !== null) {
+    while ((match = interestRegex.exec(folded)) !== null) {
       const rawRate = parseFloat(match[1].replace(',', '.'));
-      const unit = match[2]?.toLowerCase() || 'năm';
-      const annualizedRate = unit === 'tháng' ? rawRate * 12 : rawRate;
+      const unit = match[2]?.toLowerCase() || 'nam';
+      const annualizedRate = unit === 'thang' ? rawRate * 12 : rawRate;
 
       if (annualizedRate > thresholdPercent) {
-        const reason = rule?.reasonTemplate
-          ? rule.reasonTemplate
-              .replace('{value}', annualizedRate.toString())
-              .replace('{threshold}', thresholdPercent.toString())
-              .replace('{citation}', citation)
-          : `Mức lãi suất thỏa thuận (${annualizedRate}%/năm) vượt quá trần quy định không được vượt quá ${thresholdPercent}%/năm của khoản tiền vay theo ${citation}.`;
-
-        const suggestedWording = rule?.suggestedWordingTemplate
-          ? rule.suggestedWordingTemplate
-              .replace('{threshold}', thresholdPercent.toString())
-              .replace('{citation}', citation)
-          : `Đề nghị điều chỉnh mức lãi suất vay không vượt quá ${thresholdPercent}%/năm theo quy định tại ${citation}.`;
-
         return {
           isViolation: true,
           riskLevel: 'RED_ILLEGAL',
           statutoryCitation: citation,
-          reason,
-          suggestedWording,
+          reason: formatLimitMessage(
+            rule?.reasonTemplate,
+            `Mức lãi suất thỏa thuận (${annualizedRate}%/năm) vượt quá trần quy định không được vượt quá ${thresholdPercent}%/năm của khoản tiền vay theo ${citation}.`,
+            { value: annualizedRate.toString(), threshold: thresholdPercent.toString(), citation }
+          ),
+          suggestedWording: formatLimitMessage(
+            rule?.suggestedWordingTemplate,
+            `Đề nghị điều chỉnh mức lãi suất vay không vượt quá ${thresholdPercent}%/năm theo quy định tại ${citation}.`,
+            { threshold: thresholdPercent.toString(), citation }
+          ),
         };
       }
     }
@@ -114,13 +168,13 @@ export class StatutoryLimitChecker {
    * Kiểm tra điều khoản chấm dứt hợp đồng và bồi thường theo quy tắc cấu hình động
    */
   static checkAdvanceNotice(text: string, rule?: StatutoryLimitRule): LimitCheckResult {
-    const lower = text.toLowerCase();
+    const folded = removeVietnameseDiacritics(text.toLowerCase());
     const citation = rule?.statutoryCitation ?? 'Điều 35 và Điều 40 Bộ luật Lao động 2019';
 
     // Phân biệt: Nếu hợp đồng trích dẫn bồi thường khi không báo trước (HỢP PHÁP theo Khoản 2 Điều 40 BLLĐ)
     if (
-      lower.includes('những ngày không báo trước') ||
-      (lower.includes('không báo trước') && lower.includes('tương ứng với tiền lương'))
+      folded.includes('nhung ngay khong bao truoc') ||
+      (folded.includes('khong bao truoc') && folded.includes('tuong ung voi tien luong'))
     ) {
       return {
         isViolation: false,
@@ -131,25 +185,21 @@ export class StatutoryLimitChecker {
     }
 
     // Phát hiện phạt cố định trái luật: bồi thường X tháng tiền lương khi nghỉ việc
-    const fixedPenaltyRegex = /(?:bồi\s+thường|phạt)\s*(?:\d+|[a-zA-ZđĐ]+)?\s*tháng\s+tiền\s+lương/i;
+    const fixedPenaltyRegex = /(?:boi\s+thuong|phat)\s*(?:\d+|[a-zA-Z]+)?\s*thang\s+tien\s+luong/i;
     if (
-      (lower.includes('nghỉ việc trước') || lower.includes('chấm dứt trước hạn') || lower.includes('tự ý nghỉ việc')) &&
-      (fixedPenaltyRegex.test(lower) || (lower.includes('bồi thường') && lower.includes('tiền lương')))
+      (folded.includes('nghi viec truoc') || folded.includes('cham dut truoc han') || folded.includes('tu y nghi viec')) &&
+      (fixedPenaltyRegex.test(folded) || (folded.includes('boi thuong') && folded.includes('tien luong')))
     ) {
-      const reason =
-        rule?.reasonTemplate ??
-        `Người lao động có quyền đơn phương chấm dứt hợp đồng lao động chỉ cần báo trước theo thời hạn luật định (Điều 35 BLLĐ 2019). Việc áp đặt mức phạt tiền lương cố định khi người lao động nghỉ việc là trái pháp luật trừ khi vi phạm nghĩa vụ báo trước.`;
-
-      const suggestedWording =
-        rule?.suggestedWordingTemplate ??
-        `Kính đề nghị sửa đổi: Người lao động có quyền đơn phương chấm dứt hợp đồng lao động khi báo trước 30 ngày theo quy định tại Điều 35 Bộ luật Lao động 2019 mà không phải bồi thường tiền lương.`;
-
       return {
         isViolation: true,
         riskLevel: 'RED_ILLEGAL',
         statutoryCitation: citation,
-        reason,
-        suggestedWording,
+        reason:
+          rule?.reasonTemplate ??
+          `Người lao động có quyền đơn phương chấm dứt hợp đồng lao động chỉ cần báo trước theo thời hạn luật định (Điều 35 BLLĐ 2019). Việc áp đặt mức phạt tiền lương cố định khi người lao động nghỉ việc là trái pháp luật trừ khi vi phạm nghĩa vụ báo trước.`,
+        suggestedWording:
+          rule?.suggestedWordingTemplate ??
+          `Kính đề nghị sửa đổi: Người lao động có quyền đơn phương chấm dứt hợp đồng lao động khi báo trước 30 ngày theo quy định tại Điều 35 Bộ luật Lao động 2019 mà không phải bồi thường tiền lương.`,
       };
     }
 

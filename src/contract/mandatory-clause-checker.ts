@@ -1,6 +1,7 @@
 import { ContractCategory, ContractClause, MissingClauseFinding } from './types.js';
 import { MandatoryClauseRule } from './policy-types.js';
 import { DEFAULT_LABOR_POLICY, DEFAULT_RENTAL_POLICY } from './policy-provider.js';
+import { removeVietnameseDiacritics } from '../search/gap-queue.js';
 
 /**
  * Công cụ Kiểm tra Điều khoản Bắt buộc (Mandatory Clause Checker)
@@ -34,7 +35,11 @@ export class MandatoryClauseChecker {
           return true;
         }
         const textLower = (clause.title + ' ' + clause.text).toLowerCase();
-        return rule.keywords.some((kw) => textLower.includes(kw.toLowerCase()));
+        const textFolded = removeVietnameseDiacritics(textLower);
+        return rule.keywords.some((kw) => {
+          const kLower = kw.toLowerCase();
+          return textLower.includes(kLower) || textFolded.includes(removeVietnameseDiacritics(kLower));
+        });
       });
 
       if (!exists) {

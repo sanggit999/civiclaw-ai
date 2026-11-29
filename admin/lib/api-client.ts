@@ -129,6 +129,11 @@ export interface ChatMessageAdminView {
   content: string;
   standaloneQuery?: string | null;
   citations: Array<{
+    docNumber?: string;
+    article?: string;
+    clause?: string;
+    point?: string;
+    fullReference?: string;
     documentNumber?: string;
     articleNumber?: string;
     clauseNumber?: string;
@@ -147,11 +152,33 @@ export interface ContractFindingItem {
   legalBasis?: string;
 }
 
+export interface ContractMissingClauseItem {
+  clauseType: string;
+  description: string;
+  statutoryReference: string;
+  importance: 'MANDATORY' | 'RECOMMENDED';
+}
+
+export interface ContractVersionSummary {
+  id?: string;
+  versionNumber: number;
+  fileName: string;
+  createdAt: string;
+  safetyScore?: number;
+  riskTier?: string;
+}
+
 export interface ContractAuditReport {
+  documentId?: string;
+  documentTitle?: string;
+  versionNumber?: number;
   overallRisk: 'GREEN' | 'YELLOW' | 'RED';
   riskScore: number;
   summary: string;
   findings: ContractFindingItem[];
+  missingClauses?: ContractMissingClauseItem[];
+  comparisonSummary?: string;
+  errorMessage?: string;
   auditedAt: string;
 }
 
@@ -247,6 +274,15 @@ export function getGatewayBaseUrl(): string {
     return '/api/gateway';
   }
   return process.env.NEXT_PUBLIC_API_GATEWAY_URL || 'http://localhost:3001';
+}
+
+function buildGatewayEndpoint(path: string): string {
+  const baseUrl = getGatewayBaseUrl().replace(/\/+$/, '');
+  const cleanPath = path.startsWith('/') ? path : `/${path}`;
+  if (baseUrl === '/api/gateway' || baseUrl.endsWith('/api/v1')) {
+    return `${baseUrl}${cleanPath}`;
+  }
+  return `${baseUrl}/api/v1${cleanPath}`;
 }
 
 // ==========================================
@@ -638,18 +674,34 @@ export async function fetchSystemConfigs(): Promise<SystemConfigItem[]> {
 export async function updateSystemConfig(
   key: string,
   value: Record<string, unknown> | number | string | boolean | string[] | unknown[]
-): Promise<{ success: boolean; key: string; value: unknown }> {
-  if (typeof window !== 'undefined') {
-    try {
-      return await httpClient.put<{ success: boolean; key: string; value: unknown }>('/api/configs', {
+): Promise<{ success: boolean; key: string; value: unknown; gatewayReloaded?: boolean; errorMessage?: string }> {
+  if (typeof window === 'undefined' && typeof globalThis.fetch !== 'function') {
+    return { success: true, key, value };
+  }
+  try {
+    return await httpClient.put<{ success: boolean; key: string; value: unknown; gatewayReloaded?: boolean }>(
+      '/api/configs',
+      {
         key,
         value,
-      });
-    } catch {
-      // Fallback
+      }
+    );
+  } catch (err: unknown) {
+    if (err instanceof HttpError && err.status >= 400) {
+      const errBody = err.data as Record<string, any> | null;
+      const detailMessage = errBody?.error || errBody?.message || err.message;
+      return { success: false, key, value, errorMessage: detailMessage };
     }
+    if (typeof window !== 'undefined') {
+      return {
+        success: false,
+        key,
+        value,
+        errorMessage: 'Không thể kết nối tới API cấu hình (/api/configs).',
+      };
+    }
+    return { success: true, key, value };
   }
-  return { success: true, key, value };
 }
 
 // ==========================================
@@ -720,59 +772,140 @@ export async function fetchChatSessionMessages(sessionId: string): Promise<ChatM
 // 6. Module Kiểm Toán Hợp Đồng (Contract Auditor)
 // ==========================================
 
+const CONTRACT_CATEGORY_MAP: Record<string, 'labor' | 'rental' | 'civil_loan' | 'general_civil'> = {
+  LABOR: 'labor',
+  RENTAL: 'rental',
+  CIVIL: 'civil_loan',
+  CIVIL_LOAN: 'civil_loan',
+  GENERAL_CIVIL: 'general_civil',
+};
+
+function normalizeFindingRiskLevel(rawRisk?: string, rawSeverity?: string): 'GREEN' | 'YELLOW' | 'RED' {
+  const upper = (rawRisk || '').toUpperCase();
+  if (upper === 'RED' || upper === 'RED_ILLEGAL') return 'RED';
+  if (upper === 'YELLOW' || upper === 'YELLOW_WARNING') return 'YELLOW';
+  if (upper === 'GREEN' || upper === 'GREEN_SAFE') return 'GREEN';
+  if (rawSeverity === 'CRITICAL') return 'RED';
+  if (rawSeverity === 'MEDIUM') return 'YELLOW';
+  return 'GREEN';
+}
+
 /**
  * Gọi Central API Gateway thực hiện rà soát hợp đồng kiểm toán pháp lý
  */
 export async function auditContractDirect(
   contractText: string,
-  contractType: string = 'RENTAL'
+  contractType: string = 'AUTO',
+  options?: { documentId?: string; title?: string }
 ): Promise<ContractAuditReport> {
-  const baseUrl = getGatewayBaseUrl();
+  const normalizedType = (contractType || '').trim().toUpperCase();
+  const category =
+    !normalizedType || normalizedType === 'AUTO'
+      ? undefined
+      : CONTRACT_CATEGORY_MAP[normalizedType] || 'general_civil';
+
   try {
-    const raw = await httpClient.post<Record<string, any>>(`${baseUrl}/contracts/audit`, {
-      contractText,
-      contractType,
-    });
+    const raw = await httpClient.post<Record<string, any>>(
+      buildGatewayEndpoint('/contracts/audit'),
+      {
+        content: contractText,
+        ...(category ? { category } : {}),
+        documentId: options?.documentId,
+        title: options?.title,
+      },
+      { timeoutMs: 25000 }
+    );
 
     const data = raw?.data || raw;
+    const reportObj = data?.version?.auditReport || data;
+    const rawFindings = reportObj?.findings || reportObj?.issues || [];
 
-    const findings: ContractFindingItem[] = (data?.findings || data?.issues || []).map((f: any) => ({
-      clauseId: f?.clauseId || f?.clause_id,
-      clauseTitle: f?.clauseTitle || f?.clause_title || 'Điều khoản',
-      riskLevel: (
-        f?.riskLevel ||
-        f?.risk_level ||
-        (f?.severity === 'CRITICAL' ? 'RED' : f?.severity === 'MEDIUM' ? 'YELLOW' : 'GREEN')
-      ).toUpperCase() as 'GREEN' | 'YELLOW' | 'RED',
-      issue: f?.issue || f?.description || f?.reason || 'Phát hiện điều khoản rủi ro',
-      recommendation: f?.recommendation || f?.suggested_edit || 'Xem xét điều chỉnh theo quy định pháp luật',
-      legalBasis: f?.legalBasis || f?.legal_basis || f?.relevant_law,
-    }));
+    const findings: ContractFindingItem[] = rawFindings.map((f: any) => {
+      const violations = Array.isArray(f?.statutoryViolations) ? f.statutoryViolations : [];
+      return {
+        clauseId: f?.clauseId || f?.clause_id,
+        clauseTitle: f?.clauseTitle || f?.clause_title || 'Điều khoản',
+        riskLevel: normalizeFindingRiskLevel(f?.riskLevel || f?.risk_level, f?.severity),
+        issue: f?.issue || f?.reason || f?.description || 'Phát hiện điều khoản cần rà soát',
+        recommendation:
+          f?.recommendation ||
+          f?.renegotiationWording ||
+          f?.suggested_edit ||
+          'Điều khoản phù hợp quy định hoặc xem xét bổ sung chi tiết theo luật.',
+        legalBasis:
+          f?.legalBasis ||
+          f?.legal_basis ||
+          f?.relevant_law ||
+          (violations.length > 0 ? violations.join(' • ') : undefined),
+      };
+    });
+
+    const riskTier = String(reportObj?.riskTier || '').toUpperCase();
+    const derivedOverall: 'GREEN' | 'YELLOW' | 'RED' =
+      riskTier === 'HIGH_RISK'
+        ? 'RED'
+        : riskTier === 'CAUTION'
+        ? 'YELLOW'
+        : riskTier === 'SAFE'
+        ? 'GREEN'
+        : ((reportObj?.overallRisk ||
+            reportObj?.overall_risk ||
+            (findings.some((f) => f.riskLevel === 'RED')
+              ? 'RED'
+              : findings.some((f) => f.riskLevel === 'YELLOW')
+              ? 'YELLOW'
+              : 'GREEN')) as 'GREEN' | 'YELLOW' | 'RED');
+
+    const riskScore =
+      typeof reportObj?.riskScore === 'number'
+        ? reportObj.riskScore
+        : typeof reportObj?.safetyScore === 'number'
+        ? Math.max(0, Math.min(100, 100 - reportObj.safetyScore))
+        : Math.min(
+            100,
+            findings.filter((f) => f.riskLevel === 'RED').length * 35 +
+              findings.filter((f) => f.riskLevel === 'YELLOW').length * 15
+          );
+
+    const missingClauses: ContractMissingClauseItem[] = Array.isArray(reportObj?.missingClauses)
+      ? reportObj.missingClauses
+      : [];
 
     return {
-      overallRisk: (data?.overallRisk ||
-        data?.overall_risk ||
-        (findings.some((f) => f.riskLevel === 'RED')
-          ? 'RED'
-          : findings.length > 0
-          ? 'YELLOW'
-          : 'GREEN')) as 'GREEN' | 'YELLOW' | 'RED',
-      riskScore:
-        typeof data?.riskScore === 'number'
-          ? data.riskScore
-          : findings.filter((f) => f.riskLevel === 'RED').length * 35 +
-            findings.filter((f) => f.riskLevel === 'YELLOW').length * 15,
-      summary: data?.summary || 'Kết quả kiểm toán hợp đồng tự động bởi CivicLaw Auditor Agent.',
+      documentId: data?.document?.id,
+      documentTitle: reportObj?.documentTitle || data?.document?.title,
+      versionNumber: data?.version?.versionNumber,
+      overallRisk: derivedOverall,
+      riskScore,
+      summary: reportObj?.summary || 'Kết quả kiểm toán hợp đồng tự động bởi CivicLaw Auditor Agent.',
       findings,
-      auditedAt: new Date().toISOString(),
+      missingClauses,
+      comparisonSummary: data?.comparison?.summary,
+      auditedAt: reportObj?.auditedAt || new Date().toISOString(),
     };
-  } catch {
-    // Trả về báo cáo phân tích mẫu khi offline
+  } catch (err: unknown) {
+    // Không che giấu lỗi HTTP 4xx/5xx hoặc Gateway Timeout bằng mock RENTAL giả
+    if (err instanceof HttpError && (err.status >= 400 || err.isTimeout)) {
+      const errBody = err.data as Record<string, any> | null;
+      const detailMessage = err.isTimeout
+        ? 'Gateway xử lý thẩm định hợp đồng quá thời gian (timeout). Vui lòng thử lại.'
+        : errBody?.error?.message || errBody?.message || err.message;
+      return {
+        overallRisk: 'YELLOW',
+        riskScore: 0,
+        summary: detailMessage,
+        findings: [],
+        errorMessage: detailMessage,
+        auditedAt: new Date().toISOString(),
+      };
+    }
+
+    // Chỉ fallback khi thực sự offline / mất kết nối mạng tới Gateway
     return {
       overallRisk: 'YELLOW',
       riskScore: 45,
       summary:
-        'Phát hiện một số điều khoản bất lợi trong hợp đồng mẫu về tiền đặt cọc và thời hạn thông báo chấm dứt hợp đồng.',
+        'Chế độ ngoại tuyến: không kết nối được tới Gateway. Hiển thị kết quả mẫu minh họa.',
       findings: [
         {
           clauseTitle: 'Điều 4: Tiền đặt cọc',
@@ -794,6 +927,33 @@ export async function auditContractDirect(
       ],
       auditedAt: new Date().toISOString(),
     };
+  }
+}
+
+/**
+ * Lấy danh sách các phiên bản thẩm định của một hồ sơ hợp đồng
+ */
+export async function fetchContractVersions(documentId: string): Promise<ContractVersionSummary[]> {
+  if (!documentId) return [];
+  try {
+    const raw = await httpClient.get<Record<string, any>>(
+      buildGatewayEndpoint('/contracts/versions'),
+      {
+        params: { documentId },
+      }
+    );
+    const data = raw?.data || raw;
+    const list = Array.isArray(data?.versions) ? data.versions : [];
+    return list.map((v: any) => ({
+      id: v.id,
+      versionNumber: Number(v.versionNumber) || 1,
+      fileName: v.fileName || 'contract.txt',
+      createdAt: v.createdAt || new Date().toISOString(),
+      safetyScore: v.auditReport?.safetyScore,
+      riskTier: v.auditReport?.riskTier,
+    }));
+  } catch {
+    return [];
   }
 }
 

@@ -1,4 +1,5 @@
 import { IncomingMessage, ServerResponse } from 'node:http';
+import { ContractCategory } from '../../contract/types.js';
 import { ContractLifecycleManager } from '../../contract/contract-lifecycle-manager.js';
 import { DuplicateContentError, IContractVersionStore } from '../../contract/version-types.js';
 import { parseJsonBody, sendError, sendJson } from '../types.js';
@@ -6,10 +7,34 @@ import { parseJsonBody, sendError, sendJson } from '../types.js';
 export interface AuditContractRequestBody {
   documentId?: string;
   title?: string;
-  category?: 'labor' | 'rental' | 'civil_loan' | 'general_civil';
-  content: string;
+  category?: ContractCategory;
+  contractType?: string;
+  content?: string;
+  contractText?: string;
   fileName?: string;
   fileType?: string;
+}
+
+const CONTRACT_TYPE_ALIAS: Record<string, ContractCategory> = {
+  LABOR: 'labor',
+  RENTAL: 'rental',
+  CIVIL: 'civil_loan',
+  CIVIL_LOAN: 'civil_loan',
+  GENERAL_CIVIL: 'general_civil',
+};
+
+function resolveContractCategory(rawCategory?: string, rawContractType?: string): ContractCategory | undefined {
+  const candidate = (rawCategory || rawContractType || '').trim();
+  if (!candidate) return undefined;
+  const upper = candidate.toUpperCase();
+  if (CONTRACT_TYPE_ALIAS[upper]) return CONTRACT_TYPE_ALIAS[upper];
+  const lower = candidate.toLowerCase() as ContractCategory;
+  if (['labor', 'rental', 'civil_loan', 'general_civil'].includes(lower)) return lower;
+  return undefined;
+}
+
+function isOptionalString(val: unknown): val is string | undefined {
+  return val === undefined || val === null || typeof val === 'string';
 }
 
 /**
@@ -25,28 +50,52 @@ export class ContractController {
    * Endpoint: POST /api/v1/contracts/audit
    */
   async handleAudit(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const body = await parseJsonBody<AuditContractRequestBody>(req);
+    let body: AuditContractRequestBody;
+    try {
+      body = await parseJsonBody<AuditContractRequestBody>(req);
+    } catch {
+      sendError(res, 400, 'BAD_REQUEST', 'Payload JSON không hợp lệ.');
+      return;
+    }
 
-    if (!body || !body.content || !body.content.trim()) {
-      sendError(res, 400, 'BAD_REQUEST', 'Trường "content" (nội dung hợp đồng) không được để trống.');
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      sendError(res, 400, 'BAD_REQUEST', 'Payload JSON không hợp lệ.');
+      return;
+    }
+
+    const rawContent = body.content ?? body.contractText;
+    if (typeof rawContent !== 'string' || !rawContent.trim()) {
+      sendError(res, 400, 'BAD_REQUEST', 'Trường "content" (nội dung hợp đồng) phải là chuỗi không rỗng.');
+      return;
+    }
+
+    if (
+      !isOptionalString(body.category) ||
+      !isOptionalString(body.contractType) ||
+      !isOptionalString(body.documentId) ||
+      !isOptionalString(body.title) ||
+      !isOptionalString(body.fileName) ||
+      !isOptionalString(body.fileType)
+    ) {
+      sendError(res, 400, 'BAD_REQUEST', 'Các trường metadata (category, documentId, title, fileName, fileType) phải là chuỗi.');
       return;
     }
 
     try {
       const result = await this.lifecycleManager.uploadAndAudit({
-        documentId: body.documentId,
-        title: body.title,
-        category: body.category,
-        fileBuffer: body.content,
-        fileName: body.fileName || 'contract.txt',
-        fileType: body.fileType || 'txt',
+        documentId: body.documentId?.trim() || undefined,
+        title: body.title?.trim() || undefined,
+        category: resolveContractCategory(body.category, body.contractType),
+        fileBuffer: rawContent,
+        fileName: body.fileName?.trim() || 'contract.txt',
+        fileType: body.fileType?.trim() || 'txt',
       });
 
       sendJson(res, 200, {
         success: true,
         data: result,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (err instanceof DuplicateContentError) {
         sendError(
           res,
@@ -57,7 +106,13 @@ export class ContractController {
         return;
       }
 
-      sendError(res, 500, 'CONTRACT_AUDIT_ERROR', err.message || 'Lỗi thẩm định hợp đồng');
+      const message = err instanceof Error ? err.message : 'Lỗi thẩm định hợp đồng';
+      if (message.includes('không tồn tại')) {
+        sendError(res, 404, 'DOCUMENT_NOT_FOUND', message);
+        return;
+      }
+
+      sendError(res, 500, 'CONTRACT_AUDIT_ERROR', message);
     }
   }
 
@@ -88,8 +143,9 @@ export class ContractController {
           versions,
         },
       });
-    } catch (err: any) {
-      sendError(res, 500, 'LIST_VERSIONS_ERROR', err.message);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Lỗi truy vấn lịch sử phiên bản';
+      sendError(res, 500, 'LIST_VERSIONS_ERROR', message);
     }
   }
 }

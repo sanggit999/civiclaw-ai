@@ -9,6 +9,7 @@ import {
   Card,
   Button,
   Badge,
+  Banner,
   Divider,
   StatusDot,
   StackItem,
@@ -17,7 +18,9 @@ import { StatCard } from '@/components/StatCard';
 import { PageContainer } from '@/components/PageContainer';
 import {
   auditContractDirect,
+  fetchContractVersions,
   ContractAuditReport,
+  ContractVersionSummary,
 } from '@/lib/api-client';
 
 const SAMPLE_CONTRACTS = {
@@ -80,38 +83,75 @@ Nội dung thỏa thuận:
   },
 };
 
+const CATEGORY_OPTIONS = [
+  { value: 'AUTO', label: 'Tự động nhận diện (AUTO)' },
+  { value: 'RENTAL', label: 'Thuê nhà (RENTAL)' },
+  { value: 'LABOR', label: 'Lao động (LABOR)' },
+  { value: 'CIVIL', label: 'Vay / Dân sự (CIVIL)' },
+] as const;
+
 export default function ContractPlaygroundPage() {
   const [contractText, setContractText] = useState(SAMPLE_CONTRACTS.rental.text);
-  const [contractType, setContractType] = useState('RENTAL');
+  const [contractType, setContractType] = useState<string>('AUTO');
   const [activeSample, setActiveSample] = useState<'rental' | 'labor' | 'loan'>('rental');
+  const [documentId, setDocumentId] = useState<string | undefined>(undefined);
   const [report, setReport] = useState<ContractAuditReport | null>(null);
+  const [versions, setVersions] = useState<ContractVersionSummary[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadingVersions, setLoadingVersions] = useState(false);
 
   const handleSelectSample = (sampleKey: 'rental' | 'labor' | 'loan') => {
     const sample = SAMPLE_CONTRACTS[sampleKey];
     setActiveSample(sampleKey);
     setContractText(sample.text);
     setContractType(sample.type);
+    setDocumentId(undefined);
+    setVersions([]);
     setReport(null);
   };
 
-  const handleRunAudit = async () => {
+  const handleRunAudit = async (asNewVersion: boolean = false) => {
     if (!contractText.trim()) return;
     setLoading(true);
     try {
-      const res = await auditContractDirect(contractText, contractType);
+      const targetDocId = asNewVersion ? documentId : undefined;
+      const res = await auditContractDirect(contractText, contractType, {
+        documentId: targetDocId,
+      });
       setReport(res);
+      if (res.documentId) {
+        setDocumentId(res.documentId);
+        setLoadingVersions(true);
+        const versionList = await fetchContractVersions(res.documentId);
+        setVersions(versionList);
+        setLoadingVersions(false);
+      }
     } finally {
       setLoading(false);
+      setLoadingVersions(false);
     }
   };
+
+  const handleRefreshVersions = async () => {
+    if (!documentId) return;
+    setLoadingVersions(true);
+    try {
+      const versionList = await fetchContractVersions(documentId);
+      setVersions(versionList);
+    } finally {
+      setLoadingVersions(false);
+    }
+  };
+
+  const actionableFindings =
+    report?.findings.filter((f) => f.riskLevel === 'RED' || f.riskLevel === 'YELLOW') || [];
 
   return (
     <PageContainer
       title="Sân Thử Nghiệm Kiểm Toán Hợp Đồng (Contract Auditor Testbed)"
       description="Thử nghiệm trực tiếp Agentic Contract Auditor đối soát các điều khoản hợp đồng cá nhân với 5 Bộ luật chính thống và phát hiện bẫy pháp lý."
     >
-      {/* Thanh lựa chọn Preset mẫu nhanh kiểu Ironclad */}
+      {/* Thanh lựa chọn Preset mẫu nhanh */}
       <Card
         padding={3}
         style={{
@@ -149,7 +189,7 @@ export default function ContractPlaygroundPage() {
         </HStack>
       </Card>
 
-      {/* Editor nhập văn bản hợp đồng với kiểu dáng Monospace chuyên nghiệp */}
+      {/* Editor nhập văn bản hợp đồng */}
       <Card
         padding={4}
         style={{
@@ -159,11 +199,32 @@ export default function ContractPlaygroundPage() {
         }}
       >
         <VStack gap={3}>
-          <HStack gap={2} vAlign="center">
+          <HStack gap={2} vAlign="center" wrap="wrap">
             <Heading level={3} style={{ fontSize: '16px', fontWeight: 600, color: '#F8FAFC', margin: 0 }}>
               Văn Bản Hợp Đồng Cần Rà Soát
             </Heading>
-            <Badge label={`Loại: ${contractType}`} variant="teal" />
+            <Badge label={`Chế độ: ${contractType}`} variant="teal" />
+            {documentId && (
+              <Badge
+                label={`Hồ sơ: ${documentId.slice(0, 8)} • v${report?.versionNumber || versions.length || 1}`}
+                variant="blue"
+              />
+            )}
+          </HStack>
+
+          <HStack gap={2} vAlign="center" wrap="wrap">
+            <Text type="supporting" style={{ fontSize: '12px', color: '#94A3B8' }}>
+              Loại hợp đồng:
+            </Text>
+            {CATEGORY_OPTIONS.map((opt) => (
+              <Button
+                key={opt.value}
+                label={opt.label}
+                variant={contractType === opt.value ? 'secondary' : 'ghost'}
+                size="sm"
+                onClick={() => setContractType(opt.value)}
+              />
+            ))}
           </HStack>
 
           <textarea
@@ -185,16 +246,24 @@ export default function ContractPlaygroundPage() {
               outline: 'none',
               transition: 'border-color 0.15s ease',
             }}
-            placeholder="Dán toàn văn nội dung hợp đồng cá nhân vào đây..."
+            placeholder="Dán toàn văn nội dung hợp đồng cá nhân (có dấu hoặc không dấu) vào đây..."
           />
 
-          <HStack gap={3} vAlign="center">
+          <HStack gap={3} vAlign="center" wrap="wrap">
             <Button
               label={loading ? 'Đang phân tích điều khoản...' : 'Chạy Kiểm Toán Pháp Lý (Agentic RAG)'}
               variant="primary"
               size="md"
-              onClick={handleRunAudit}
+              onClick={() => handleRunAudit(false)}
             />
+            {documentId && (
+              <Button
+                label={loading ? 'Đang lưu phiên bản...' : 'Kiểm Toán Thành Phiên Bản Mới'}
+                variant="secondary"
+                size="md"
+                onClick={() => handleRunAudit(true)}
+              />
+            )}
             <Text
               type="supporting"
               style={{
@@ -209,10 +278,20 @@ export default function ContractPlaygroundPage() {
         </VStack>
       </Card>
 
+      {report?.errorMessage && (
+        <Banner
+          status="warning"
+          title="Không Thể Hoàn Tất Kiểm Toán Hợp Đồng"
+          description={report.errorMessage}
+          isDismissable
+          onDismiss={() => setReport(null)}
+        />
+      )}
+
       {/* Kết quả kiểm toán pháp lý */}
-      {report && (
+      {report && !report.errorMessage && (
         <VStack gap={4}>
-          {/* Thẻ chỉ số rủi ro CRM Style */}
+          {/* Thẻ chỉ số rủi ro */}
           <HStack gap={3} wrap="wrap">
             <StackItem size="fill">
               <StatCard
@@ -246,14 +325,14 @@ export default function ContractPlaygroundPage() {
               <StatCard
                 icon="🚨"
                 title="Điều Khoản Bất Thường"
-                value={report.findings.length}
-                unit="điều khoản"
+                value={actionableFindings.length}
+                unit={`/ ${report.findings.length} điều khoản`}
                 subtitle="Cần yêu cầu bên đối tác sửa đổi"
                 badgeLabel="BẪY PHÁP LÝ"
                 badgeVariant="teal"
-                trendLabel="Cần đàm phán"
-                trendPositive={false}
-                progress={Math.min(100, report.findings.length * 25)}
+                trendLabel={actionableFindings.length > 0 ? 'Cần đàm phán' : 'Đạt chuẩn'}
+                trendPositive={actionableFindings.length === 0}
+                progress={Math.min(100, actionableFindings.length * 25)}
                 progressVariant="warning"
               />
             </StackItem>
@@ -265,7 +344,7 @@ export default function ContractPlaygroundPage() {
                 value="5"
                 unit="bộ luật"
                 subtitle="Dân sự, Lao động, Nhà ở, BHXH, Giao thông"
-                badgeLabel="ĐÃ ĐỐI SOÁT"
+                badgeLabel={report.versionNumber ? `PHIÊN BẢN v${report.versionNumber}` : 'ĐÃ ĐỐI SOÁT'}
                 badgeVariant="success"
                 progress={100}
                 progressVariant="success"
@@ -275,7 +354,7 @@ export default function ContractPlaygroundPage() {
             </StackItem>
           </HStack>
 
-          {/* Đánh giá chung của AI */}
+          {/* Đánh giá chung */}
           <Card
             padding={4}
             style={{
@@ -294,10 +373,15 @@ export default function ContractPlaygroundPage() {
               <Text type="body" style={{ lineHeight: '1.7', fontSize: '13.5px', color: '#CBD5E1' }}>
                 {report.summary}
               </Text>
+              {report.comparisonSummary && (
+                <Text type="supporting" style={{ fontSize: '12.5px', color: '#38BDF8' }}>
+                  So sánh phiên bản: {report.comparisonSummary}
+                </Text>
+              )}
             </VStack>
           </Card>
 
-          {/* Chi tiết từng điều khoản vi phạm */}
+          {/* Chi tiết từng điều khoản */}
           <Card
             padding={4}
             style={{
@@ -309,22 +393,35 @@ export default function ContractPlaygroundPage() {
             <VStack gap={4}>
               <HStack gap={2} vAlign="center">
                 <Heading level={3} style={{ fontSize: '16px', fontWeight: 600, color: '#F8FAFC', margin: 0 }}>
-                  Chi Tiết Các Điều Khoản Cần Điều Chỉnh
+                  Chi Tiết Các Điều Khoản Rà Soát
                 </Heading>
-                <Badge label={`${report.findings.length} phát hiện`} variant="warning" />
+                <Badge label={`${report.findings.length} điều khoản`} variant="warning" />
               </HStack>
 
               <VStack gap={3}>
                 {report.findings.map((finding, idx) => {
                   const isRed = finding.riskLevel === 'RED';
+                  const isYellow = finding.riskLevel === 'YELLOW';
                   return (
                     <Card
                       key={idx}
                       padding={3}
                       style={{
-                        borderLeft: isRed ? '4px solid #EF4444' : '4px solid #F59E0B',
-                        backgroundColor: isRed ? 'rgba(239, 68, 68, 0.08)' : 'rgba(245, 158, 11, 0.08)',
-                        border: isRed ? '1px solid rgba(239, 68, 68, 0.25)' : '1px solid rgba(245, 158, 11, 0.25)',
+                        borderLeft: isRed
+                          ? '4px solid #EF4444'
+                          : isYellow
+                          ? '4px solid #F59E0B'
+                          : '4px solid #10B981',
+                        backgroundColor: isRed
+                          ? 'rgba(239, 68, 68, 0.08)'
+                          : isYellow
+                          ? 'rgba(245, 158, 11, 0.08)'
+                          : 'rgba(16, 185, 129, 0.06)',
+                        border: isRed
+                          ? '1px solid rgba(239, 68, 68, 0.25)'
+                          : isYellow
+                          ? '1px solid rgba(245, 158, 11, 0.25)'
+                          : '1px solid rgba(16, 185, 129, 0.2)',
                         borderRadius: '8px',
                       }}
                     >
@@ -334,8 +431,10 @@ export default function ContractPlaygroundPage() {
                             {finding.clauseTitle || `Điều khoản ${idx + 1}`}
                           </Heading>
                           <Badge
-                            label={isRed ? 'Vi Phạm Nghiêm Trọng' : 'Rủi Ro Trung Bình'}
-                            variant={isRed ? 'warning' : 'neutral'}
+                            label={
+                              isRed ? 'Vi Phạm Nghiêm Trọng' : isYellow ? 'Rủi Ro Trung Bình' : 'Hợp Lệ An Toàn'
+                            }
+                            variant={isRed ? 'warning' : isYellow ? 'blue' : 'success'}
                           />
                         </HStack>
 
@@ -347,38 +446,41 @@ export default function ContractPlaygroundPage() {
                               fontWeight: 600,
                               textTransform: 'uppercase',
                               letterSpacing: '0.05em',
-                              color: isRed ? '#FCA5A5' : '#FCD34D',
+                              color: isRed ? '#FCA5A5' : isYellow ? '#FCD34D' : '#6EE7B7',
                             }}
                           >
-                            PHÁT HIỆN RỦI RO / BẪY ĐIỀU KHOẢN:
+                            NHẬN ĐỊNH PHÁP LÝ:
                           </Text>
                           <Text type="body" style={{ fontWeight: 500, fontSize: '13.5px', color: '#F8FAFC' }}>
                             {finding.issue}
                           </Text>
                         </VStack>
 
-                        <VStack gap={1}>
-                          <Text
-                            type="supporting"
-                            style={{
-                              fontSize: '11px',
-                              fontWeight: 600,
-                              textTransform: 'uppercase',
-                              letterSpacing: '0.05em',
-                              color: '#94A3B8',
-                            }}
-                          >
-                            KHUYẾN NGHỊ ĐIỀU CHỈNH:
-                          </Text>
-                          <Text type="body" style={{ fontSize: '13.5px', color: '#CBD5E1', lineHeight: 1.5 }}>
-                            {finding.recommendation}
-                          </Text>
-                        </VStack>
+                        {finding.recommendation && (
+                          <VStack gap={1}>
+                            <Text
+                              type="supporting"
+                              style={{
+                                fontSize: '11px',
+                                fontWeight: 600,
+                                textTransform: 'uppercase',
+                                letterSpacing: '0.05em',
+                                color: '#94A3B8',
+                              }}
+                            >
+                              KHUYẾN NGHỊ ĐIỀU CHỈNH:
+                            </Text>
+                            <Text type="body" style={{ fontSize: '13.5px', color: '#CBD5E1', lineHeight: 1.5 }}>
+                              {finding.recommendation}
+                            </Text>
+                          </VStack>
+                        )}
 
                         {finding.legalBasis && (
                           <HStack
                             gap={2}
                             vAlign="center"
+                            wrap="wrap"
                             style={{
                               marginTop: '4px',
                               borderTop: '1px dashed rgba(255, 255, 255, 0.1)',
@@ -407,6 +509,88 @@ export default function ContractPlaygroundPage() {
               </VStack>
             </VStack>
           </Card>
+
+          {/* Điều khoản bắt buộc còn thiếu */}
+          {report.missingClauses && report.missingClauses.length > 0 && (
+            <Card
+              padding={4}
+              style={{
+                backgroundColor: '#131B2E',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
+                borderRadius: '10px',
+              }}
+            >
+              <VStack gap={3}>
+                <HStack gap={2} vAlign="center">
+                  <Heading level={3} style={{ fontSize: '16px', fontWeight: 600, color: '#F8FAFC', margin: 0 }}>
+                    Điều Khoản Bắt Buộc Còn Thiếu
+                  </Heading>
+                  <Badge label={`${report.missingClauses.length} mục`} variant="blue" />
+                </HStack>
+                <VStack gap={2}>
+                  {report.missingClauses.map((mc, i) => (
+                    <HStack key={i} gap={2} vAlign="center" wrap="wrap">
+                      <Badge label={mc.statutoryReference} variant="teal" />
+                      <Text type="body" style={{ fontSize: '13px', color: '#CBD5E1' }}>
+                        {mc.description}
+                      </Text>
+                    </HStack>
+                  ))}
+                </VStack>
+              </VStack>
+            </Card>
+          )}
+
+          {/* Lịch sử phiên bản hợp đồng (/contracts/versions) */}
+          {documentId && (
+            <Card
+              padding={4}
+              style={{
+                backgroundColor: '#131B2E',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
+                borderRadius: '10px',
+              }}
+            >
+              <VStack gap={3}>
+                <HStack gap={2} vAlign="center">
+                  <StackItem size="fill">
+                    <Heading level={3} style={{ fontSize: '16px', fontWeight: 600, color: '#F8FAFC', margin: 0 }}>
+                      Lịch Sử Phiên Bản Kiểm Toán (`/contracts/versions`)
+                    </Heading>
+                  </StackItem>
+                  <Button
+                    label={loadingVersions ? 'Đang tải...' : 'Tải Lịch Sử Phiên Bản'}
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleRefreshVersions}
+                  />
+                </HStack>
+                <Divider style={{ borderColor: 'rgba(255, 255, 255, 0.08)' }} />
+                {versions.length === 0 ? (
+                  <Text type="supporting" style={{ fontSize: '13px', color: '#94A3B8' }}>
+                    Chưa có danh sách phiên bản chi tiết.
+                  </Text>
+                ) : (
+                  <VStack gap={2}>
+                    {versions.map((ver) => (
+                      <HStack key={ver.versionNumber} gap={3} vAlign="center" wrap="wrap">
+                        <Badge label={`Phiên bản v${ver.versionNumber}`} variant="teal" />
+                        <Text type="body" style={{ fontSize: '13px', color: '#F8FAFC' }}>
+                          {ver.fileName}
+                        </Text>
+                        {typeof ver.safetyScore === 'number' && (
+                          <Badge label={`An toàn: ${ver.safetyScore}/100`} variant="blue" />
+                        )}
+                        <Text type="supporting" style={{ fontSize: '12px', color: '#64748B' }}>
+                          {new Date(ver.createdAt).toLocaleString('vi-VN')}
+                        </Text>
+                      </HStack>
+                    ))}
+                  </VStack>
+                )}
+              </VStack>
+            </Card>
+          )}
         </VStack>
       )}
     </PageContainer>

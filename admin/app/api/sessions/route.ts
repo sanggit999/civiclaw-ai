@@ -18,6 +18,11 @@ export interface ChatMessageAdminView {
   content: string;
   standaloneQuery?: string | null;
   citations: Array<{
+    docNumber?: string;
+    article?: string;
+    clause?: string;
+    point?: string;
+    fullReference?: string;
     documentNumber?: string;
     articleNumber?: string;
     clauseNumber?: string;

@@ -4,6 +4,57 @@ import { getSupabaseServerClient } from '@/lib/supabase-server';
 const DEFAULT_GATEWAY_URL = 'http://localhost:3001';
 const CONFIG_RELOAD_TIMEOUT_MS = 2000;
 
+const ALLOWED_CONFIG_KEYS = new Set([
+  'search_weights',
+  'hybrid_search_weights',
+  'confidence_threshold',
+  'min_query_length',
+  'stop_words',
+  'stop_words_vietnamese',
+]);
+
+function validateConfigEntry(key: string, value: unknown): string | null {
+  if (!ALLOWED_CONFIG_KEYS.has(key)) {
+    return `Khóa cấu hình "${key}" không được phép cập nhật.`;
+  }
+
+  if (key === 'confidence_threshold') {
+    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0 || value > 1) {
+      return 'confidence_threshold phải là số hợp lệ trong khoảng (0, 1].';
+    }
+    return null;
+  }
+
+  if (key === 'min_query_length') {
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 50) {
+      return 'min_query_length phải là số nguyên từ 1 đến 50.';
+    }
+    return null;
+  }
+
+  if (key === 'stop_words' || key === 'stop_words_vietnamese') {
+    if (
+      !Array.isArray(value) ||
+      value.length === 0 ||
+      value.some((w) => typeof w !== 'string' || !w.trim())
+    ) {
+      return `${key} phải là mảng các chuỗi từ dừng không rỗng.`;
+    }
+    return null;
+  }
+
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return `${key} phải là object chứa các trọng số số học.`;
+  }
+
+  for (const [field, num] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof num !== 'number' || !Number.isFinite(num) || num < 0 || num > 10) {
+      return `Trọng số "${field}" trong ${key} phải là số không âm hợp lệ.`;
+    }
+  }
+  return null;
+}
+
 function resolveGatewayReloadUrl(): string | null {
   const rawBase =
     process.env.GATEWAY_URL ||
@@ -52,25 +103,40 @@ export async function PUT(request: Request) {
 
   try {
     const body = await request.json();
-    const { key, value } = body;
+    const { key, value } = body ?? {};
 
-    if (!key || value === undefined) {
+    if (typeof key !== 'string' || !key.trim() || value === undefined) {
       return NextResponse.json({ error: 'Thiếu key hoặc value' }, { status: 400 });
     }
 
-    const { error } = await supabase
-      .from('system_configs')
-      .update({
-        value,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('key', key);
+    const validationError = validateConfigEntry(key.trim(), value);
+    if (validationError) {
+      return NextResponse.json({ error: validationError }, { status: 400 });
+    }
 
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+    const normalizedKey = key.trim();
+    const updatedAt = new Date().toISOString();
+    const table = supabase.from('system_configs') as unknown as {
+      upsert?: (
+        payload: { key: string; value: unknown; updated_at: string },
+        opts: { onConflict: string }
+      ) => Promise<{ error: { message: string } | null }>;
+      update: (payload: { value: unknown; updated_at: string }) => {
+        eq: (col: string, val: string) => Promise<{ error: { message: string } | null }>;
+      };
+    };
+
+    const writeRes =
+      typeof table.upsert === 'function'
+        ? await table.upsert({ key: normalizedKey, value, updated_at: updatedAt }, { onConflict: 'key' })
+        : await table.update({ value, updated_at: updatedAt }).eq('key', normalizedKey);
+
+    if (writeRes.error) {
+      return NextResponse.json({ error: writeRes.error.message }, { status: 500 });
     }
 
     // Best-effort hot-reload cấu hình trên Gateway nếu đang chạy
+    let gatewayReloaded = false;
     const reloadUrl = resolveGatewayReloadUrl();
     if (reloadUrl) {
       const headers: Record<string, string> = {};
@@ -78,17 +144,18 @@ export async function PUT(request: Request) {
         headers['x-admin-token'] = process.env.GATEWAY_ADMIN_SECRET;
       }
       try {
-        await fetch(reloadUrl, {
+        const reloadRes = await fetch(reloadUrl, {
           method: 'POST',
           headers,
           signal: AbortSignal.timeout(CONFIG_RELOAD_TIMEOUT_MS),
         });
+        gatewayReloaded = reloadRes.ok;
       } catch {
         // Non-fatal nếu Gateway tạm thời chưa khởi động
       }
     }
 
-    return NextResponse.json({ success: true, key, value });
+    return NextResponse.json({ success: true, key: normalizedKey, value, gatewayReloaded });
   } catch (err) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Dữ liệu không hợp lệ' }, { status: 400 });
   }

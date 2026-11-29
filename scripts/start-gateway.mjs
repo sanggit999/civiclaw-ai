@@ -15,6 +15,7 @@ import { InMemorySessionStore } from '../dist/session/in-memory-session-store.js
 import { RuleAndLlmQueryCondenser } from '../dist/session/query-condenser.js';
 import { SinglePassLlmInputRouter } from '../dist/session/input-router.js';
 import { ContractLifecycleManager } from '../dist/contract/contract-lifecycle-manager.js';
+import { ContractAuditorAgent } from '../dist/contract/contract-auditor-agent.js';
 import { SupabaseContractVersionStore } from '../dist/contract/supabase-version-store.js';
 import { InMemoryContractVersionStore } from '../dist/contract/in-memory-version-store.js';
 import { createApiGateway } from '../dist/api/gateway-factory.js';
@@ -64,9 +65,7 @@ async function bootstrap() {
     ? new SupabaseContractVersionStore(supabase)
     : new InMemoryContractVersionStore();
 
-  const lifecycleManager = new ContractLifecycleManager({ versionStore });
-
-  // 4. Thiết lập RAG Pipeline & Contextual Pipeline & CivicLaw Legal Agent
+  // 4. Thiết lập RAG Pipeline, Contract Auditor Agent & Contextual Pipeline
   const retriever = createRetrieverFromSearchEngine(searchEngine);
   const gapRecorder = createGapRecorderFromQueue(searchEngine.getGapQueue());
   const llmProvider = new GeminiLlmProvider({
@@ -74,6 +73,15 @@ async function bootstrap() {
     modelName: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
   });
   const citationVerifier = new RegexCitationVerifier();
+
+  const contractAuditor = new ContractAuditorAgent(undefined, {
+    searchEngine,
+    llmProvider,
+  });
+  const lifecycleManager = new ContractLifecycleManager({
+    versionStore,
+    auditorAgent: contractAuditor,
+  });
 
   const ragPipeline = new GroundedRagPipeline(
     retriever,
