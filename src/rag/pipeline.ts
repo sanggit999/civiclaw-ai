@@ -181,6 +181,7 @@ export function createRetrieverFromSearchEngine(engine: LegalSearchEngine): ILeg
         text: queryText,
         domain: options?.domain as LegalDomain | undefined,
         limit: options?.limit,
+        skipGapLogging: true,
       });
 
       return {

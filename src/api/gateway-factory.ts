@@ -1,7 +1,7 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { ApiGatewayServer } from './gateway-server.js';
 import { HttpRouter } from './router.js';
-import { HealthController } from './controllers/health-controller.js';
+import { HealthController, HealthControllerOptions } from './controllers/health-controller.js';
 import { ChatController } from './controllers/chat-controller.js';
 import { ContractController } from './controllers/contract-controller.js';
 import { SearchController } from './controllers/search-controller.js';
@@ -18,6 +18,7 @@ export interface GatewayDependencies {
   lifecycleManager?: ContractLifecycleManager;
   versionStore?: IContractVersionStore;
   searchEngine?: LegalSearchEngine;
+  healthOptions?: HealthControllerOptions;
 }
 
 /**
@@ -27,7 +28,13 @@ export function createApiGateway(deps?: GatewayDependencies): ApiGatewayServer {
   const router = new HttpRouter(deps?.config);
 
   // 1. Health Controller
-  const healthController = new HealthController(deps?.supabaseClient);
+  const chunkCount =
+    deps?.healthOptions?.chunkCount ??
+    deps?.searchEngine?.getDomainSummary().reduce((sum, d) => sum + d.chunkCount, 0);
+  const healthController = new HealthController(deps?.supabaseClient, {
+    ...deps?.healthOptions,
+    ...(chunkCount !== undefined ? { chunkCount } : {}),
+  });
   router.register('GET', '/api/v1/health', (req, res) => healthController.handleHealth(req, res));
 
   // 2. Chat Controller (nếu có pipeline)

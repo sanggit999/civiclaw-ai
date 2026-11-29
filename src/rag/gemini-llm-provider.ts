@@ -1,5 +1,15 @@
 import { ILlmProvider, LlmGenerateOptions, LlmGenerateResult } from './types.js';
 
+export type LlmCircuitState = 'CLOSED' | 'OPEN' | 'HALF_OPEN';
+
+export interface LlmCircuitStatus {
+  state: LlmCircuitState;
+  consecutiveFailures: number;
+  remainingCooldownMs: number;
+  modelName: string;
+  fallbackModel: string;
+}
+
 export interface GeminiConfig {
   apiKey?: string;
   modelName?: string;
@@ -7,6 +17,9 @@ export interface GeminiConfig {
   apiEndpoint?: string;
   timeoutMs?: number;
   fetchFn?: typeof fetch;
+  circuitFailureThreshold?: number;
+  circuitCooldownMs?: number;
+  nowFn?: () => number;
 }
 
 export const DEFAULT_GEMINI_CONFIG = {
@@ -14,11 +27,15 @@ export const DEFAULT_GEMINI_CONFIG = {
   fallbackModel: 'gemini-3.5-flash',
   apiEndpoint: 'https://generativelanguage.googleapis.com/v1beta/models',
   timeoutMs: 20000, // 20 giây timeout để bảo đảm trải nghiệm người dùng
+  circuitFailureThreshold: 3,
+  circuitCooldownMs: 30000,
 };
+
+const TRANSIENT_HTTP_STATUSES = new Set([429, 502, 503, 504]);
 
 /**
  * Nhà cung cấp mô hình ngôn ngữ Google Gemini sử dụng Native Fetch
- * Tuân thủ Thang 7 bậc Ponytail (Rung 3 & 4: Tận dụng Web API native, không thêm dependency)
+ * Tích hợp Failover Model & Circuit Breaker chống bão 429/503/Timeout
  */
 export class GeminiLlmProvider implements ILlmProvider {
   private apiKey: string;
@@ -27,15 +44,73 @@ export class GeminiLlmProvider implements ILlmProvider {
   private apiEndpoint: string;
   private timeoutMs: number;
   private fetchFn: typeof fetch;
+  private circuitFailureThreshold: number;
+  private circuitCooldownMs: number;
+  private nowFn: () => number;
+  private consecutiveFailures = 0;
+  private circuitOpenedAt: number | null = null;
 
   constructor(config?: GeminiConfig) {
     this.apiKey = config?.apiKey || process.env.GEMINI_API_KEY || '';
-    this.modelName = config?.modelName || DEFAULT_GEMINI_CONFIG.modelName;
+    this.modelName =
+      config?.modelName || process.env.GEMINI_MODEL || DEFAULT_GEMINI_CONFIG.modelName;
     this.fallbackModel =
-      config?.fallbackModel || process.env.GEMINI_FALLBACK_MODEL || DEFAULT_GEMINI_CONFIG.fallbackModel;
+      config?.fallbackModel ||
+      process.env.GEMINI_FALLBACK_MODEL ||
+      DEFAULT_GEMINI_CONFIG.fallbackModel;
     this.apiEndpoint = config?.apiEndpoint || DEFAULT_GEMINI_CONFIG.apiEndpoint;
     this.timeoutMs = config?.timeoutMs || DEFAULT_GEMINI_CONFIG.timeoutMs;
     this.fetchFn = config?.fetchFn || globalThis.fetch;
+    this.circuitFailureThreshold =
+      config?.circuitFailureThreshold ?? DEFAULT_GEMINI_CONFIG.circuitFailureThreshold;
+    this.circuitCooldownMs = config?.circuitCooldownMs ?? DEFAULT_GEMINI_CONFIG.circuitCooldownMs;
+    this.nowFn = config?.nowFn || (() => Date.now());
+  }
+
+  /**
+   * Trạng thái hiện tại của Circuit Breaker để Health/Telemetry theo dõi
+   */
+  getCircuitState(): LlmCircuitStatus {
+    if (this.circuitOpenedAt !== null && this.circuitFailureThreshold > 0) {
+      const elapsed = Math.max(0, this.nowFn() - this.circuitOpenedAt);
+      if (elapsed < this.circuitCooldownMs) {
+        return {
+          state: 'OPEN',
+          consecutiveFailures: this.consecutiveFailures,
+          remainingCooldownMs: this.circuitCooldownMs - elapsed,
+          modelName: this.modelName,
+          fallbackModel: this.fallbackModel,
+        };
+      }
+      return {
+        state: 'HALF_OPEN',
+        consecutiveFailures: this.consecutiveFailures,
+        remainingCooldownMs: 0,
+        modelName: this.modelName,
+        fallbackModel: this.fallbackModel,
+      };
+    }
+
+    return {
+      state: 'CLOSED',
+      consecutiveFailures: this.consecutiveFailures,
+      remainingCooldownMs: 0,
+      modelName: this.modelName,
+      fallbackModel: this.fallbackModel,
+    };
+  }
+
+  private resetCircuit(): void {
+    this.consecutiveFailures = 0;
+    this.circuitOpenedAt = null;
+  }
+
+  private recordTransientFailure(): void {
+    if (this.circuitFailureThreshold <= 0) return;
+    this.consecutiveFailures++;
+    if (this.consecutiveFailures >= this.circuitFailureThreshold) {
+      this.circuitOpenedAt = this.nowFn();
+    }
   }
 
   /**
@@ -45,6 +120,13 @@ export class GeminiLlmProvider implements ILlmProvider {
     if (!this.apiKey) {
       throw new Error(
         'GEMINI_API_KEY chưa được cấu hình. Vui lòng cung cấp qua tham số hoặc biến môi trường.'
+      );
+    }
+
+    const circuitBeforeCall = this.getCircuitState();
+    if (circuitBeforeCall.state === 'OPEN') {
+      throw new Error(
+        `Gemini Circuit Breaker OPEN: Tạm ngắt gọi API trong ${circuitBeforeCall.remainingCooldownMs}ms để chuyển Extractive Fallback.`
       );
     }
 
@@ -91,7 +173,7 @@ export class GeminiLlmProvider implements ILlmProvider {
       ) {
         console.warn(`[GeminiLlmProvider] Model ${this.modelName} trả về HTTP ${response.status}. Tự động chuyển đổi dự phòng sang ${this.fallbackModel}...`);
         const fallbackUrl = `${this.apiEndpoint}/${this.fallbackModel}:generateContent?key=${this.apiKey}`;
-        const fallbackRes = await this.fetchFn(fallbackUrl, {
+        response = await this.fetchFn(fallbackUrl, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -100,16 +182,13 @@ export class GeminiLlmProvider implements ILlmProvider {
           body: JSON.stringify(requestBody),
           signal: controller.signal,
         });
-        if (fallbackRes.ok) {
-          response = fallbackRes;
-        } else {
-          response = fallbackRes;
-        }
       }
     } catch (err: any) {
-      if (err.name === 'AbortError') {
+      if (err?.name === 'AbortError') {
+        this.recordTransientFailure();
         throw new Error(`Gemini API Timeout: Quá thời gian chờ phản hồi (${this.timeoutMs}ms)`);
       }
+      this.recordTransientFailure();
       throw err;
     } finally {
       clearTimeout(timeoutId);
@@ -117,9 +196,13 @@ export class GeminiLlmProvider implements ILlmProvider {
 
     if (!response.ok) {
       const errorText = await response.text();
+      if (TRANSIENT_HTTP_STATUSES.has(response.status)) {
+        this.recordTransientFailure();
+      }
       throw new Error(`Gemini API Error (${response.status}): ${errorText}`);
     }
 
+    this.resetCircuit();
     const data = (await response.json()) as any;
     const candidate = data?.candidates?.[0];
     const text = candidate?.content?.parts?.[0]?.text || '';

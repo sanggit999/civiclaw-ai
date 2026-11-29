@@ -71,6 +71,7 @@ async function bootstrap() {
   const llmProvider = new GeminiLlmProvider({
     apiKey: process.env.GEMINI_API_KEY,
     modelName: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+    fallbackModel: process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.8-flash',
   });
   const citationVerifier = new RegexCitationVerifier();
 
@@ -126,6 +127,10 @@ async function bootstrap() {
     lifecycleManager,
     versionStore,
     searchEngine,
+    healthOptions: {
+      llmConfigured: Boolean(process.env.GEMINI_API_KEY),
+      getCircuitState: () => llmProvider.getCircuitState(),
+    },
   });
 
   await server.start();
