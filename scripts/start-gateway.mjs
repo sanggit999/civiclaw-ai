@@ -6,7 +6,7 @@ import {
   createRetrieverFromSearchEngine,
   createGapRecorderFromQueue,
 } from '../dist/rag/pipeline.js';
-import { GeminiLlmProvider } from '../dist/rag/gemini-llm-provider.js';
+import { ModelRegistry } from '../dist/rag/model-registry.js';
 import { RegexCitationVerifier } from '../dist/rag/citation-verifier.js';
 import { ContextualRagPipeline } from '../dist/session/pipeline.js';
 import { CivicLawAgent } from '../dist/agent/civic-law-agent.js';
@@ -65,19 +65,25 @@ async function bootstrap() {
     ? new SupabaseContractVersionStore(supabase)
     : new InMemoryContractVersionStore();
 
-  // 4. Thiết lập RAG Pipeline, Contract Auditor Agent & Contextual Pipeline
+  // 4. Thiết lập RAG Pipeline, Contract Auditor Agent & Contextual Pipeline (tách model theo vai trò)
   const retriever = createRetrieverFromSearchEngine(searchEngine);
   const gapRecorder = createGapRecorderFromQueue(searchEngine.getGapQueue());
-  const llmProvider = new GeminiLlmProvider({
+  const modelRegistry = new ModelRegistry({
     apiKey: process.env.GEMINI_API_KEY,
-    modelName: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
-    fallbackModel: process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.8-flash',
   });
+  const routerLlm = modelRegistry.getProvider('ROUTER_REWRITE');
+  const synthesisLlm = modelRegistry.getProvider('RAG_SYNTHESIS');
+  const auditorLlm = modelRegistry.getProvider('CONTRACT_AUDITOR');
+  const roleStates = modelRegistry.getAllCircuitStates();
+  const embeddingMeta = modelRegistry.getEmbeddingConfig();
+  console.log(
+    `🧠 Phân bổ Model theo vai trò: Router=${roleStates.ROUTER_REWRITE.modelName} | Synthesis=${roleStates.RAG_SYNTHESIS.modelName} | Auditor=${roleStates.CONTRACT_AUDITOR.modelName} | Embed=${embeddingMeta.modelName} (${embeddingMeta.dimensions}d)`
+  );
   const citationVerifier = new RegexCitationVerifier();
 
   const contractAuditor = new ContractAuditorAgent(undefined, {
     searchEngine,
-    llmProvider,
+    llmProvider: auditorLlm,
   });
   const lifecycleManager = new ContractLifecycleManager({
     versionStore,
@@ -87,12 +93,12 @@ async function bootstrap() {
   const ragPipeline = new GroundedRagPipeline(
     retriever,
     gapRecorder,
-    llmProvider,
+    synthesisLlm,
     citationVerifier
   );
-  const condenser = new RuleAndLlmQueryCondenser(llmProvider);
+  const condenser = new RuleAndLlmQueryCondenser(routerLlm);
 
-  // Khởi tạo CivicLawAgent với đầy đủ dependencies (RAG pipeline, LLM, search engine, contract auditor)
+  // Khởi tạo CivicLawAgent với Router LLM riêng cho Rewrite/Decompose, RAG & ContractAuditor tách riêng model
   const civicLawAgent = new CivicLawAgent(
     {
       enableExploratoryLandscape: true,
@@ -102,13 +108,14 @@ async function bootstrap() {
     },
     {
       ragPipeline,
-      llmProvider,
+      llmProvider: routerLlm,
+      synthesisLlmProvider: synthesisLlm,
       searchEngine,
       contractAuditor,
     }
   );
 
-  const inputRouter = new SinglePassLlmInputRouter(llmProvider);
+  const inputRouter = new SinglePassLlmInputRouter(routerLlm);
   const contextualPipeline = new ContextualRagPipeline(
     sessionStore,
     condenser,
@@ -130,7 +137,12 @@ async function bootstrap() {
     searchEngine,
     healthOptions: {
       llmConfigured: Boolean(process.env.GEMINI_API_KEY),
-      getCircuitState: () => llmProvider.getCircuitState(),
+      getCircuitState: () => modelRegistry.getCircuitState('RAG_SYNTHESIS'),
+      getRoleCircuitStates: () => modelRegistry.getAllCircuitStates(),
+      embeddingModel: {
+        modelName: embeddingMeta.modelName,
+        dimensions: embeddingMeta.dimensions,
+      },
     },
   });
 

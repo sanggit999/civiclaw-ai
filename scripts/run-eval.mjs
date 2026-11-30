@@ -6,7 +6,7 @@ import {
   GroundedRagPipeline,
   createRetrieverFromSearchEngine,
 } from '../dist/rag/pipeline.js';
-import { GeminiLlmProvider } from '../dist/rag/gemini-llm-provider.js';
+import { ModelRegistry } from '../dist/rag/model-registry.js';
 import { RegexCitationVerifier } from '../dist/rag/citation-verifier.js';
 import { readAllProcessedChunks } from './upload-chunks-to-supabase.mjs';
 
@@ -18,15 +18,13 @@ async function main() {
 
   let ragPipeline;
   if (isLive) {
-    const llmProvider = new GeminiLlmProvider({
+    const registry = new ModelRegistry({
       apiKey: process.env.GEMINI_API_KEY,
-      modelName: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
-      fallbackModel: process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.8-flash',
     });
     ragPipeline = new GroundedRagPipeline(
       createRetrieverFromSearchEngine(searchEngine),
       { recordQuery: async () => null },
-      llmProvider,
+      registry.getProvider('RAG_SYNTHESIS'),
       new RegexCitationVerifier()
     );
   }

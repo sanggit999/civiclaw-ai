@@ -198,6 +198,7 @@ export function decomposeMultiIntentQuery(
 export interface CivicLawAgentDependencies {
   ragPipeline?: IRagPipeline;
   llmProvider?: ILlmProvider;
+  synthesisLlmProvider?: ILlmProvider;
   searchEngine?: LegalSearchEngine;
   contractAuditor?: ContractAuditorAgent;
 }
@@ -217,6 +218,7 @@ export class CivicLawAgent {
   private config: Required<CivicLawAgentOptions>;
   private ragPipeline?: IRagPipeline;
   private llmProvider?: ILlmProvider;
+  private synthesisLlmProvider?: ILlmProvider;
   private searchEngine?: LegalSearchEngine;
   private contractAuditor?: ContractAuditorAgent;
   private citationVerifier = new RegexCitationVerifier();
@@ -232,6 +234,7 @@ export class CivicLawAgent {
     };
     this.ragPipeline = dependencies?.ragPipeline;
     this.llmProvider = dependencies?.llmProvider;
+    this.synthesisLlmProvider = dependencies?.synthesisLlmProvider;
     this.searchEngine = dependencies?.searchEngine;
     this.contractAuditor = dependencies?.contractAuditor;
 
@@ -654,8 +657,9 @@ TRUY VẤN THUẬT NGỮ PHÁP LUẬT:`;
     let finalCitations = mergedCitations;
     const hasUngroundedSubResult = subResults.some((r) => !r.isGrounded && !r.fallbackTriggered);
 
+    const activeSynthesisLlm = this.synthesisLlmProvider || this.llmProvider;
     if (
-      this.llmProvider &&
+      activeSynthesisLlm &&
       !subResults.some((r) => r.degradedMode) &&
       mergedSources.length > 0 &&
       mergedCitations.length > 0
@@ -670,7 +674,7 @@ TRUY VẤN THUẬT NGỮ PHÁP LUẬT:`;
           `BẮT BUỘC trích dẫn đích danh từng nguồn trong ngoặc vuông [Điểm... Khoản... Điều... Số hiệu...] và không thêm thông tin ngoài nguồn. ` +
           `Nếu một vế không có dữ liệu trực tiếp trong NGUỒN LUẬT, phải nêu rõ "Chưa tìm thấy căn cứ pháp lý trực tiếp trong cơ sở dữ liệu cho vế này", tuyệt đối KHÔNG suy đoán hoặc lấy mức phạt/quy định của vế khác đắp sang.\n\n` +
           `NGUỒN LUẬT:\n${contextText}`;
-        const synthResult = await this.llmProvider.generate(synthPrompt, {
+        const synthResult = await activeSynthesisLlm.generate(synthPrompt, {
           temperature: SYNTHESIS_LLM_TEMPERATURE,
         });
         const check = this.citationVerifier.verify(synthResult.text, mergedSources);

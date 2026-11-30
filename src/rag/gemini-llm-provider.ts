@@ -51,7 +51,8 @@ export class GeminiLlmProvider implements ILlmProvider {
   private circuitOpenedAt: number | null = null;
 
   constructor(config?: GeminiConfig) {
-    this.apiKey = config?.apiKey || process.env.GEMINI_API_KEY || '';
+    this.apiKey =
+      config?.apiKey !== undefined ? config.apiKey : (process.env.GEMINI_API_KEY || '');
     this.modelName =
       config?.modelName || process.env.GEMINI_MODEL || DEFAULT_GEMINI_CONFIG.modelName;
     this.fallbackModel =

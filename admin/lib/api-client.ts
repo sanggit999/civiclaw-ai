@@ -30,6 +30,20 @@ export interface GatewayHealthResponse {
     fallbackModel?: string;
     circuitState?: 'CLOSED' | 'OPEN' | 'HALF_OPEN';
     consecutiveFailures?: number;
+    roles?: Record<
+      'ROUTER_REWRITE' | 'RAG_SYNTHESIS' | 'CONTRACT_AUDITOR',
+      {
+        state: 'CLOSED' | 'OPEN' | 'HALF_OPEN';
+        consecutiveFailures: number;
+        remainingCooldownMs: number;
+        modelName: string;
+        fallbackModel: string;
+      }
+    >;
+    embedding?: {
+      modelName: string;
+      dimensions: number;
+    };
   };
 }
 
@@ -355,6 +369,8 @@ export async function fetchGatewayHealth(): Promise<GatewayHealthResponse> {
         fallbackModel: raw?.llm?.fallbackModel,
         circuitState: raw?.llm?.circuitState,
         consecutiveFailures: raw?.llm?.consecutiveFailures,
+        ...(raw?.llm?.roles ? { roles: raw.llm.roles } : {}),
+        ...(raw?.llm?.embedding ? { embedding: raw.llm.embedding } : {}),
       },
     };
   } catch (error) {

@@ -374,26 +374,50 @@ export default function DashboardPage() {
         </StackItem>
 
         <StackItem size="fill">
-          <StatCard
-            icon="🧠"
-            title="Mô hình LLM Phục Vụ"
-            value={health?.llm?.model || (loading ? 'Đang tải...' : 'Chưa kết nối')}
-            subtitle={
-              health?.llm?.fallbackModel
-                ? `Dự phòng: ${health.llm.fallbackModel} • 100% Căn cứ pháp lý`
-                : '100% Căn cứ pháp lý • Zero Bịa đặt (No Hallucination)'
-            }
-            badgeLabel={
-              health?.llm?.circuitState
-                ? `Circuit: ${health.llm.circuitState}`
-                : 'Google DeepMind'
-            }
-            badgeVariant={health?.llm?.circuitState === 'OPEN' ? 'warning' : 'blue'}
-            progress={health?.llm?.circuitState === 'OPEN' ? 40 : 100}
-            progressVariant={health?.llm?.circuitState === 'OPEN' ? 'warning' : 'accent'}
-            trendLabel={health?.llm?.circuitState === 'OPEN' ? 'Extractive Mode' : 'Thời gian thực'}
-            trendPositive={health?.llm?.circuitState !== 'OPEN'}
-          />
+          {(() => {
+            const isPrimaryOpen = health?.llm?.circuitState === 'OPEN';
+            const isRoleDegraded =
+              !isPrimaryOpen &&
+              (health?.dependencies?.llm === 'degraded' ||
+                (health?.llm?.roles
+                  ? Object.values(health.llm.roles).some((r) => r?.state === 'OPEN')
+                  : false));
+            const isDegradedOrOpen = isPrimaryOpen || isRoleDegraded;
+            const badgeLabel = isPrimaryOpen
+              ? 'Circuit: OPEN'
+              : isRoleDegraded
+                ? 'Circuit: DEGRADED'
+                : health?.llm?.circuitState
+                  ? `Circuit: ${health.llm.circuitState}`
+                  : 'Google DeepMind';
+
+            return (
+              <StatCard
+                icon="🧠"
+                title="Mô hình LLM Phục Vụ"
+                value={health?.llm?.model || (loading ? 'Đang tải...' : 'Chưa kết nối')}
+                subtitle={
+                  health?.llm?.roles
+                    ? `Router: ${health.llm.roles.ROUTER_REWRITE?.modelName} • Auditor: ${health.llm.roles.CONTRACT_AUDITOR?.modelName} • Embed: ${health.llm.embedding?.modelName || 'gemini-embedding-001'}`
+                    : health?.llm?.fallbackModel
+                    ? `Dự phòng: ${health.llm.fallbackModel} • 100% Căn cứ pháp lý`
+                    : '100% Căn cứ pháp lý • Zero Bịa đặt (No Hallucination)'
+                }
+                badgeLabel={badgeLabel}
+                badgeVariant={isDegradedOrOpen ? 'warning' : 'blue'}
+                progress={isPrimaryOpen ? 40 : isRoleDegraded ? 70 : 100}
+                progressVariant={isDegradedOrOpen ? 'warning' : 'accent'}
+                trendLabel={
+                  isPrimaryOpen
+                    ? 'Extractive Mode'
+                    : isRoleDegraded
+                      ? 'Một Role Suy Giảm'
+                      : 'Thời gian thực'
+                }
+                trendPositive={!isDegradedOrOpen}
+              />
+            );
+          })()}
         </StackItem>
       </HStack>
 

@@ -1,6 +1,7 @@
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULT_GEMINI_CONFIG, LlmCircuitStatus } from '../../rag/gemini-llm-provider.js';
+import { EmbeddingModelConfig, LlmRole } from '../../rag/model-registry.js';
 import { sendJson } from '../types.js';
 
 export interface HealthControllerOptions {
@@ -8,6 +9,8 @@ export interface HealthControllerOptions {
   llmModel?: string;
   fallbackModel?: string;
   getCircuitState?: () => LlmCircuitStatus;
+  getRoleCircuitStates?: () => Partial<Record<LlmRole, LlmCircuitStatus>>;
+  embeddingModel?: Pick<EmbeddingModelConfig, 'modelName' | 'dimensions'>;
   chunkCount?: number;
 }
 
@@ -36,20 +39,35 @@ export class HealthController {
       }
     }
 
-    const circuit = this.options?.getCircuitState?.();
+    const roleStates = this.options?.getRoleCircuitStates?.();
+    const circuit = this.options?.getCircuitState?.() ?? roleStates?.RAG_SYNTHESIS;
+    const anyRoleOpen = roleStates
+      ? Object.values(roleStates).some((status) => status?.state === 'OPEN')
+      : false;
     const model =
       circuit?.modelName ||
       this.options?.llmModel ||
+      process.env.GEMINI_SYNTHESIS_MODEL ||
       process.env.GEMINI_MODEL ||
       DEFAULT_GEMINI_CONFIG.modelName;
     const fallbackModel =
       circuit?.fallbackModel ||
       this.options?.fallbackModel ||
+      process.env.GEMINI_SYNTHESIS_FALLBACK_MODEL ||
       process.env.GEMINI_FALLBACK_MODEL ||
       DEFAULT_GEMINI_CONFIG.fallbackModel;
     const configured =
       this.options?.llmConfigured ??
       Boolean(circuit || this.options?.llmModel || process.env.GEMINI_API_KEY);
+
+    const llmHealthStatus =
+      circuit?.state === 'OPEN'
+        ? 'circuit_open'
+        : anyRoleOpen
+          ? 'degraded'
+          : configured
+            ? 'ready'
+            : 'unconfigured';
 
     sendJson(res, 200, {
       status: 'ok',
@@ -59,7 +77,7 @@ export class HealthController {
       timestamp: new Date().toISOString(),
       dependencies: {
         database: dbStatus,
-        llm: circuit?.state === 'OPEN' ? 'circuit_open' : configured ? 'ready' : 'unconfigured',
+        llm: llmHealthStatus,
       },
       database: {
         connected: dbStatus === 'healthy' || dbStatus === 'connected',
@@ -76,6 +94,8 @@ export class HealthController {
               consecutiveFailures: circuit.consecutiveFailures,
             }
           : {}),
+        ...(roleStates ? { roles: roleStates } : {}),
+        ...(this.options?.embeddingModel ? { embedding: this.options.embeddingModel } : {}),
       },
     });
   }
