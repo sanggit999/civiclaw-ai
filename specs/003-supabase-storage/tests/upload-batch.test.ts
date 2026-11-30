@@ -2,14 +2,14 @@ import { describe, it, expect } from 'vitest';
 import { readAllProcessedChunks, toSupabaseRow } from '../../../scripts/upload-chunks-to-supabase.mjs';
 
 describe('Batch Upload Pipeline (Slice 3)', () => {
-  it('đọc chính xác toàn bộ 4.715 chunks từ data/processed/', async () => {
+  it('đọc chính xác toàn bộ chunks từ data/processed/ (tối thiểu 4.715 chunks)', async () => {
     const chunks = await readAllProcessedChunks();
-    expect(chunks.length).toBe(4715);
+    expect(chunks.length).toBeGreaterThanOrEqual(4715);
   });
 
-  it('toàn bộ 4.715 chunks thỏa mãn các ràng buộc schema của public.legal_chunks', async () => {
+  it('toàn bộ chunks thỏa mãn các ràng buộc schema của public.legal_chunks', async () => {
     const chunks = await readAllProcessedChunks();
-    const validDomains = new Set(['TRAFFIC', 'LABOR', 'SOCIAL_INSURANCE', 'HOUSING', 'OTHER']);
+    const validDomains = new Set(['TRAFFIC', 'LABOR', 'SOCIAL_INSURANCE', 'HOUSING', 'CIVIL', 'OTHER']);
 
     for (let i = 0; i < chunks.length; i++) {
       const row = toSupabaseRow(chunks[i]);
@@ -38,21 +38,20 @@ describe('Batch Upload Pipeline (Slice 3)', () => {
     }
   });
 
-  it('phân chia 4.715 chunks thành đúng 10 lô theo BATCH_SIZE 500', async () => {
+  it('phân chia toàn bộ chunks thành các lô chuẩn theo BATCH_SIZE 500', async () => {
     const chunks = await readAllProcessedChunks();
     const batchSize = 500;
     const totalBatches = Math.ceil(chunks.length / batchSize);
 
-    expect(totalBatches).toBe(10); // 4715 / 500 = 9 lô 500 + 1 lô 215
+    expect(totalBatches).toBeGreaterThanOrEqual(10);
 
     const batches: unknown[][] = [];
     for (let i = 0; i < chunks.length; i += batchSize) {
       batches.push(chunks.slice(i, i + batchSize));
     }
 
-    expect(batches.length).toBe(10);
+    expect(batches.length).toBe(totalBatches);
     expect(batches[0].length).toBe(500);
-    expect(batches[8].length).toBe(500);
-    expect(batches[9].length).toBe(215);
+    expect(batches[totalBatches - 1].length).toBe(chunks.length % batchSize || batchSize);
   });
 });

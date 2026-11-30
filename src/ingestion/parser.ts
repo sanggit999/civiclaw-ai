@@ -43,6 +43,12 @@ export function extractKeywords(text: string): string[] {
     'hợp đồng lao động',
     'tiền lương',
     'thử việc',
+    'giao dịch dân sự',
+    'vô hiệu',
+    'lãi suất',
+    'tài sản bảo đảm',
+    'thế chấp',
+    'cầm cố',
   ];
 
   const lower = text.toLowerCase();
@@ -101,8 +107,8 @@ export function parseLegalText(
     const articleBodyLines = lines.slice(1);
     const articleBodyText = articleBodyLines.join('\n').trim();
 
-    // 2. Kiểm tra xem Điều có chứa các Khoản không (ví dụ: "1.", "2.", "Khoản 1.")
-    const clauseRegex = /(?:^|\n)\s*(?:(?:Khoản\s+)?(\d+)\.|\bKhoản\s+(\d+)[\.:]?)\s*([^\n]*)/gi;
+    // 2. Kiểm tra xem Điều có chứa các Khoản không (ví dụ: "1. ...", "Khoản 1.")
+    const clauseRegex = /(?:^|\n)\s*(?:(?:Khoản\s+)?(\d+)\.\s+|\bKhoản\s+(\d+)[\.:]?\s*)([^\n]*)/gi;
     const clauseMatches: { clauseNum: string; lineText: string; startIndex: number }[] = [];
 
     let cMatch: RegExpExecArray | null;
@@ -199,6 +205,16 @@ export function parseLegalText(
           keywords: extractKeywords(content),
         });
       }
+    }
+  }
+
+  // Bảo đảm mọi chunk.id là duy nhất tuyệt đối trước khi trả về / upsert DB
+  const idCounts = new Map<string, number>();
+  for (const chunk of chunks) {
+    const count = (idCounts.get(chunk.id) || 0) + 1;
+    idCounts.set(chunk.id, count);
+    if (count > 1) {
+      chunk.id = `${chunk.id}_${count}`;
     }
   }
 

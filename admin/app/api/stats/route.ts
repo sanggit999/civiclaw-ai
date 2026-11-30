@@ -17,13 +17,14 @@ export interface AdminSystemStats {
  * Dành riêng cho bảng điều khiển quản trị CivicLaw AI
  */
 export async function GET() {
+  const DEFAULT_CHUNKS_COUNT = 6568;
   const fallbackStats: AdminSystemStats = {
-    legalChunksCount: 4715,
-    unresolvedQueriesCount: 5,
-    unresolvedPendingCount: 2,
+    legalChunksCount: DEFAULT_CHUNKS_COUNT,
+    unresolvedQueriesCount: 0,
+    unresolvedPendingCount: 0,
     systemConfigsCount: 3,
-    chatSessionsCount: 12,
-    chatMessagesCount: 48,
+    chatSessionsCount: 0,
+    chatMessagesCount: 0,
     groundedRatioPercent: 100,
     lastUpdated: new Date().toISOString(),
   };
@@ -58,7 +59,7 @@ export async function GET() {
     const groundedRatio = totalMessages > 0 ? Math.round((groundedMessages / totalMessages) * 100) : 100;
 
     const stats: AdminSystemStats = {
-      legalChunksCount: chunksRes.count ?? 4715,
+      legalChunksCount: chunksRes.count ?? DEFAULT_CHUNKS_COUNT,
       unresolvedQueriesCount: gapsTotalRes.count ?? 5,
       unresolvedPendingCount: gapsPendingRes.count ?? 2,
       systemConfigsCount: configsRes.count ?? 3,

@@ -1,7 +1,7 @@
 import { GoldenContractCase, GoldenRetrievalCase } from './types.js';
 
 /**
- * Bộ câu hỏi chuẩn (Golden Retrieval Dataset) đối chiếu trực tiếp với 5 bộ luật trong data/processed/
+ * Bộ câu hỏi chuẩn (Golden Retrieval Dataset) đối chiếu trực tiếp với 6 bộ luật trong data/processed/
  */
 export const DEFAULT_GOLDEN_RETRIEVAL_CASES: GoldenRetrievalCase[] = [
   {
@@ -66,6 +66,34 @@ export const DEFAULT_GOLDEN_RETRIEVAL_CASES: GoldenRetrievalCase[] = [
     domain: 'HOUSING',
     expectedDocNumbers: ['27/2023/QH15'],
     expectedArticleHints: ['Điều 172'],
+  },
+  {
+    id: 'ret-civil-validity-conditions',
+    query: 'dieu kien co hieu luc cua giao dich dan su',
+    domain: 'CIVIL',
+    expectedDocNumbers: ['91/2015/QH13'],
+    expectedArticleHints: ['Điều 117'],
+  },
+  {
+    id: 'ret-civil-void-transaction',
+    query: 'giao dich dan su vo hieu do vi pham dieu cam',
+    domain: 'CIVIL',
+    expectedDocNumbers: ['91/2015/QH13'],
+    expectedArticleHints: ['Điều 123'],
+  },
+  {
+    id: 'ret-civil-collateral-enforcement',
+    query: 'xu ly tai san bao dam',
+    domain: 'CIVIL',
+    expectedDocNumbers: ['91/2015/QH13'],
+    expectedArticleHints: ['Điều 299'],
+  },
+  {
+    id: 'ret-civil-loan-interest',
+    query: 'lai suat vay',
+    domain: 'CIVIL',
+    expectedDocNumbers: ['91/2015/QH13'],
+    expectedArticleHints: ['Điều 468'],
   },
   {
     id: 'ret-oos-satellite',

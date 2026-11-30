@@ -12,7 +12,7 @@ function printMissingEnvGuide() {
 ================================================================================
 ⚠️ CHƯA CẤU HÌNH KẾT NỐI SUPABASE TRONG FILE .env
 ================================================================================
-Để nạp 4.715 chunks vào Supabase Database, vui lòng thực hiện 4 bước sau:
+Để nạp toàn bộ các chunks điều luật vào Supabase Database, vui lòng thực hiện 4 bước sau:
 
 1. Đăng ký & Tạo Project:
    - Truy cập https://supabase.com (Gói Miễn phí vĩnh viễn)
@@ -63,7 +63,7 @@ export async function readAllProcessedChunks() {
 export function normalizeDomain(domain) {
   const upper = (domain || '').toUpperCase();
   if (upper === 'INSURANCE') return 'SOCIAL_INSURANCE';
-  if (['TRAFFIC', 'LABOR', 'SOCIAL_INSURANCE', 'HOUSING'].includes(upper)) {
+  if (['TRAFFIC', 'LABOR', 'SOCIAL_INSURANCE', 'HOUSING', 'CIVIL'].includes(upper)) {
     return upper;
   }
   return 'OTHER';

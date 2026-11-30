@@ -49,6 +49,15 @@ const LAWS_METADATA = [
     rawFile: '27_2023_QH15.txt',
     outputFile: '27_2023_QH15.chunks.json',
   },
+  {
+    docNumber: '91/2015/QH13',
+    title: 'Bộ luật Dân sự 2015',
+    domain: 'CIVIL',
+    effectiveDate: '2017-01-01',
+    sourceUrl: 'https://vanban.chinhphu.vn/?pageid=27160&docid=183188',
+    rawFile: '91_2015_QH13.txt',
+    outputFile: '91_2015_QH13.chunks.json',
+  },
 ];
 
 async function ingestAll() {
@@ -78,7 +87,7 @@ async function ingestAll() {
     totalChunks += chunks.length;
   }
 
-  console.log(`\nAll done! Total chunks generated across 5 laws: ${totalChunks}`);
+  console.log(`\nAll done! Total chunks generated across ${LAWS_METADATA.length} laws: ${totalChunks}`);
 }
 
 ingestAll();

@@ -42,12 +42,22 @@ const TARGET_LAWS = [
     chaptersCount: 13,
     filename: '27_2023_QH15.txt',
   },
+  {
+    id: '91_2015_QH13',
+    name: 'Bộ luật Dân sự 2015 (91/2015/QH13)',
+    baseTitle: 'Bộ luật Dân sự nước Cộng hòa xã hội chủ nghĩa Việt Nam 2015',
+    sectionPrefix: 'Phần ',
+    sectionsCount: 6,
+    filename: '91_2015_QH13.txt',
+  },
 ];
 
 function htmlToPlainText(html) {
   return html
     .replace(/<div id="headerContainer"[\s\S]*?<\/div>\s*<\/div>/gi, '') // remove header bar
+    .replace(/<div[^>]*\bid="toc"[\s\S]*?<\/ul>\s*<\/div>/gi, '') // remove Wikisource TOC
     .replace(/<div class="ws-noexport[\s\S]*?<\/div>/gi, '')
+    .replace(/<span[^>]*class="mw-editsection"[\s\S]*?<\/span>\s*<\/span>/gi, '')
     .replace(/<table class="headertemplate"[\s\S]*?<\/table>/gi, '')
     .replace(/<style[\s\S]*?<\/style>/gi, '')
     .replace(/<script[\s\S]*?<\/script>/gi, '')
@@ -98,11 +108,13 @@ async function fetchLaw(law, rawDir) {
   }
 
   const parts = [];
-  for (let i = 0; i < law.chaptersCount; i++) {
-    const roman = ROMAN_NUMERALS[i];
-    const chapterName = `Chương_${roman}`;
-    const pageTitle = `${law.baseTitle}/${chapterName}`;
-    process.stdout.write(`  - Fetching ${chapterName} ... `);
+  const subCount = law.sectionsCount ?? law.chaptersCount ?? 0;
+  for (let i = 0; i < subCount; i++) {
+    const subName = law.sectionPrefix
+      ? `${law.sectionPrefix}${i + 1}`
+      : `Chương_${ROMAN_NUMERALS[i]}`;
+    const pageTitle = `${law.baseTitle}/${subName}`;
+    process.stdout.write(`  - Fetching ${subName} ... `);
     try {
       const text = await fetchPageText(pageTitle);
       parts.push(text);
@@ -133,7 +145,7 @@ async function main() {
     await fetchLaw(law, rawDir);
   }
 
-  console.log('\nAll 5 complementary full-text laws downloaded successfully into data/raw/.');
+  console.log(`\nAll ${TARGET_LAWS.length} complementary full-text laws downloaded successfully into data/raw/.`);
 }
 
 main().catch(err => {

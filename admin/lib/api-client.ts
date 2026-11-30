@@ -245,6 +245,7 @@ export interface ChatPlaygroundMessage {
   isGrounded?: boolean;
   confidenceScore?: number;
   domain?: string;
+  thoughtTrace?: string[];
   guidedTopics?: GuidedTopic[];
   error?: string;
 }
@@ -1201,7 +1202,7 @@ export async function streamChatMessage(
 
   // Fallback tương thích Node tests / non-SSE endpoint
   onProgress?.('analyzing', 'Đang phân tích & tái tạo ngữ cảnh câu hỏi...');
-  onProgress?.('searching', 'Đang đối soát kho dữ liệu 4.715 chunks trên pgvector...');
+  onProgress?.('searching', 'Đang đối soát kho dữ liệu pháp luật...');
   const data = await sendChatMessage(request);
 
   if (data.citations && data.citations.length > 0) {

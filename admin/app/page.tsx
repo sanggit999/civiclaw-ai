@@ -85,7 +85,7 @@ export default function DashboardPage() {
     {
       method: 'POST',
       path: '/api/v1/search',
-      purpose: 'Tìm kiếm Hybrid Search (vector 768d + tsvector) trên 4.715 chunks',
+      purpose: 'Tìm kiếm Hybrid Search (vector 768d + tsvector) trên kho dữ liệu pháp luật',
       status: 'Ready',
     },
     {
@@ -288,12 +288,20 @@ export default function DashboardPage() {
     </HStack>
   );
 
-  const pendingGapsCount = stats?.unresolvedPendingCount ?? 2;
+  const DEFAULT_CHUNKS_FALLBACK = 6568;
+  const totalGapsCount = stats?.unresolvedQueriesCount ?? 0;
+  const pendingGapsCount = stats?.unresolvedPendingCount ?? 0;
+  const resolvedGapsCount = Math.max(0, totalGapsCount - pendingGapsCount);
+  const resolvedGapPercent =
+    totalGapsCount > 0 ? Math.round((resolvedGapsCount / totalGapsCount) * 100) : 100;
+  // Ưu tiên số chunk live từ Gateway health trước để không bị fallback DB đè
+  const totalChunksCount =
+    health?.database?.chunkCount ?? stats?.legalChunksCount ?? DEFAULT_CHUNKS_FALLBACK;
 
   return (
     <PageContainer
       title="Bảng Điều Khiển Trung Tâm CivicLaw AI"
-      description="Giám sát vận hành Central API Gateway, kiểm soát 4.715 chunks pháp luật và luồng kiểm toán pháp lý thời gian thực."
+      description={`Giám sát vận hành Central API Gateway, kiểm soát ${totalChunksCount.toLocaleString('vi-VN')} chunks pháp luật và luồng kiểm toán pháp lý thời gian thực.`}
       headerEndContent={headerActions}
     >
       {/* 1. Thanh Cảnh Báo Nghiệp Vụ Ngoại Lệ (Linear/SaaS Anomaly Alert) */}
@@ -318,7 +326,7 @@ export default function DashboardPage() {
                 Hệ thống ghi nhận {pendingGapsCount} khoảng trống tri thức mới đang chờ xử lý
               </span>
               <span style={{ fontSize: '12px', color: '#CBD5E1', lineHeight: 1.4 }}>
-                Có các câu hỏi thực tế từ công dân chưa có dữ liệu điều luật đối soát trực tiếp trong 5 bộ luật chính thống. Cần chuyên viên pháp lý thẩm định.
+                Có các câu hỏi thực tế từ công dân chưa có dữ liệu điều luật đối soát trực tiếp trong 6 bộ luật chính thống. Cần chuyên viên pháp lý thẩm định.
               </span>
             </div>
           </div>
@@ -353,9 +361,9 @@ export default function DashboardPage() {
           <StatCard
             icon="📚"
             title="Kho Dữ Liệu Pháp Luật"
-            value={stats?.legalChunksCount ?? health?.database?.chunkCount ?? 4715}
+            value={totalChunksCount}
             unit="chunks"
-            subtitle="5 Văn bản: NĐ 168/2024, Luật 36/2024, BLLĐ 2019, BHXH 2024, Nhà ở 2023"
+            subtitle="6 Văn bản: NĐ 168/2024, Luật 36/2024, BLLĐ 2019, BHXH 2024, Nhà ở 2023, BLDS 2015"
             badgeLabel="pgvector 768d"
             badgeVariant="teal"
             progress={100}
@@ -394,14 +402,14 @@ export default function DashboardPage() {
           <StatCard
             icon="💬"
             title="Phiên Tư Vấn Công Dân"
-            value={stats?.chatSessionsCount ?? 12}
+            value={stats?.chatSessionsCount ?? 0}
             unit="phiên"
-            subtitle={`Tổng cộng: ${stats?.chatMessagesCount ?? 48} tin nhắn pháp lý trao đổi`}
+            subtitle={`Tổng cộng: ${stats?.chatMessagesCount ?? 0} tin nhắn pháp lý trao đổi`}
             badgeLabel="Chat CRM"
             badgeVariant="blue"
-            trendLabel="+12% tuần này"
+            trendLabel={stats ? `${stats.groundedRatioPercent}% Grounded` : 'Đang đồng bộ'}
             trendPositive={true}
-            progress={75}
+            progress={stats?.groundedRatioPercent ?? 100}
             progressVariant="accent"
           />
         </StackItem>
@@ -412,10 +420,14 @@ export default function DashboardPage() {
             title="Khoảng Trống Tri Thức"
             value={pendingGapsCount}
             unit="chờ xử lý"
-            subtitle="Đã xử lý 3/5 câu hỏi ghi nhận (Tỷ lệ: 60%)"
+            subtitle={
+              totalGapsCount > 0
+                ? `Đã xử lý ${resolvedGapsCount}/${totalGapsCount} câu hỏi ghi nhận (Tỷ lệ: ${resolvedGapPercent}%)`
+                : 'Chưa phát sinh câu hỏi ngoài kho dữ liệu'
+            }
             badgeLabel={pendingGapsCount > 0 ? 'CẦN CHÚ Ý' : 'ĐÃ HOÀN TẤT'}
             badgeVariant={pendingGapsCount > 0 ? 'warning' : 'success'}
-            progress={pendingGapsCount > 0 ? 30 : 100}
+            progress={totalGapsCount > 0 ? resolvedGapPercent : 100}
             progressVariant={pendingGapsCount > 0 ? 'warning' : 'success'}
             trendLabel={pendingGapsCount > 0 ? 'Cần Triage' : 'Ổn định'}
             trendPositive={pendingGapsCount === 0}
@@ -462,7 +474,7 @@ export default function DashboardPage() {
             Tác vụ Quản trị Thường dùng:
           </Text>
           <Button
-            label="⚖️ Tra cứu Kho Luật (4.715 chunks)"
+            label={`⚖️ Tra cứu Kho Luật (${totalChunksCount.toLocaleString('vi-VN')} chunks)`}
             variant="primary"
             size="sm"
             href="/laws"

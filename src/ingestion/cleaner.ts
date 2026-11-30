@@ -26,8 +26,14 @@ export function cleanLegalText(rawText: string): string {
     ''
   );
 
-  // 2. Loại bỏ các dòng đánh số trang dạng "Trang X/Y" hoặc "Trang X"
-  cleaned = cleaned.replace(/Trang\s+\d+(\s*\/\s*\d+)?/gi, '');
+  // 2. Loại bỏ các dòng đánh số trang dạng "Trang X/Y" hoặc "Trang X" và chú thích Wikisource ([sửa], Mục lục)
+  cleaned = cleaned
+    .replace(/\[sửa\]/gi, '')
+    .replace(/Trang\s+\d+(\s*\/\s*\d+)?/gi, '')
+    .replace(/^\s*Mục lục\s*$/gm, '')
+    .replace(/^\s*(?:←|→)\s*$/gm, '')
+    .replace(/^\s*\d+(?:\.\d+)+\s+.*$/gm, '')
+    .replace(/^\s*\d+\s+(?:Phần\s+thứ|Chương\s+[IVXLC]+).*$/gm, '');
 
   // 3. Loại bỏ các dòng chỉ chứa số trang đứng riêng lẻ (ví dụ: dòng chỉ có "25")
   cleaned = cleaned.replace(/^\s*\d+\s*$/gm, '');

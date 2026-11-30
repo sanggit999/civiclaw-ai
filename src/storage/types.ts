@@ -102,7 +102,7 @@ export const DEFAULT_DOMAIN_CATALOG: Record<string, { name: string; description:
   },
   CIVIL: {
     name: 'Dân sự & Hợp đồng',
-    description: 'Bộ luật Dân sự 2015 (Sẵn sàng mở rộng)',
+    description: 'Bộ luật Dân sự 2015 (91/2015/QH13)',
   },
   LAND: {
     name: 'Đất đai & Bất động sản',
@@ -119,6 +119,7 @@ export const DOCUMENT_TITLE_CATALOG: Record<string, string> = {
   '45/2019/QH14': 'Bộ luật Lao động 2019',
   '41/2024/QH15': 'Luật Bảo hiểm xã hội 2024',
   '27/2023/QH15': 'Luật Nhà ở 2023',
+  '91/2015/QH13': 'Bộ luật Dân sự 2015',
 };
 
 /**

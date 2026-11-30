@@ -639,7 +639,7 @@
     "article": "Điều 8",
     "clause": "Khoản 7",
     "fullReference": "Khoản 7 Điều 8 Bộ luật Lao động 2019",
-    "content": "Điều 8. Các hành vi bị nghiêm cấm trong lĩnh vực lao động\n7. Sử dụng lao động chưa thành niên trái pháp luật.\n\nBộ luật Lao động nước Cộng hòa xã hội chủ nghĩa Việt Nam 2019\nChương II. VIỆC LÀM, TUYỂN DỤNG VÀ QUẢN LÝ LAO ĐỘNG\nChương III\n→\n\nChương II\nVIỆC LÀM, TUYỂN DỤNG VÀ QUẢN LÝ LAO ĐỘNG",
+    "content": "Điều 8. Các hành vi bị nghiêm cấm trong lĩnh vực lao động\n7. Sử dụng lao động chưa thành niên trái pháp luật.\n\nBộ luật Lao động nước Cộng hòa xã hội chủ nghĩa Việt Nam 2019\nChương II. VIỆC LÀM, TUYỂN DỤNG VÀ QUẢN LÝ LAO ĐỘNG\nChương III\n\nChương II\nVIỆC LÀM, TUYỂN DỤNG VÀ QUẢN LÝ LAO ĐỘNG",
     "keywords": []
   },
   {
@@ -745,7 +745,7 @@
     "article": "Điều 12",
     "clause": "Khoản 3",
     "fullReference": "Khoản 3 Điều 12 Bộ luật Lao động 2019",
-    "content": "Điều 12. Trách nhiệm quản lý lao động của người sử dụng lao động\n3. Chính phủ quy định chi tiết Điều này.\n\nBộ luật Lao động nước Cộng hòa xã hội chủ nghĩa Việt Nam 2019\nChương III. HỢP ĐỒNG LAO ĐỘNG\nChương IV\n→\n\nChương III\nHỢP ĐỒNG LAO ĐỘNG\n\nMục 1\nGIAO KẾT HỢP ĐỒNG LAO ĐỘNG",
+    "content": "Điều 12. Trách nhiệm quản lý lao động của người sử dụng lao động\n3. Chính phủ quy định chi tiết Điều này.\n\nBộ luật Lao động nước Cộng hòa xã hội chủ nghĩa Việt Nam 2019\nChương III. HỢP ĐỒNG LAO ĐỘNG\nChương IV\n\nChương III\nHỢP ĐỒNG LAO ĐỘNG\n\nMục 1\nGIAO KẾT HỢP ĐỒNG LAO ĐỘNG",
     "keywords": [
       "người sử dụng lao động",
       "hợp đồng lao động"
@@ -2888,7 +2888,8 @@
     "keywords": [
       "người lao động",
       "người sử dụng lao động",
-      "hợp đồng lao động"
+      "hợp đồng lao động",
+      "vô hiệu"
     ]
   },
   {
@@ -2901,7 +2902,8 @@
     "fullReference": "Điểm a Khoản 1 Điều 49 Bộ luật Lao động 2019",
     "content": "Điều 49. Hợp đồng lao động vô hiệu\n1. Hợp đồng lao động vô hiệu toàn bộ trong trường hợp sau đây:\na) Toàn bộ nội dung của hợp đồng lao động vi phạm pháp luật;",
     "keywords": [
-      "hợp đồng lao động"
+      "hợp đồng lao động",
+      "vô hiệu"
     ]
   },
   {
@@ -2914,7 +2916,8 @@
     "fullReference": "Điểm b Khoản 1 Điều 49 Bộ luật Lao động 2019",
     "content": "Điều 49. Hợp đồng lao động vô hiệu\n1. Hợp đồng lao động vô hiệu toàn bộ trong trường hợp sau đây:\nb) Người giao kết hợp đồng lao động không đúng thẩm quyền hoặc vi phạm nguyên tắc giao kết hợp đồng lao động quy định tại khoản 1 Điều 15 của Bộ luật này;",
     "keywords": [
-      "hợp đồng lao động"
+      "hợp đồng lao động",
+      "vô hiệu"
     ]
   },
   {
@@ -2927,7 +2930,8 @@
     "fullReference": "Điểm c Khoản 1 Điều 49 Bộ luật Lao động 2019",
     "content": "Điều 49. Hợp đồng lao động vô hiệu\n1. Hợp đồng lao động vô hiệu toàn bộ trong trường hợp sau đây:\nc) Công việc đã giao kết trong hợp đồng lao động là công việc mà pháp luật cấm.",
     "keywords": [
-      "hợp đồng lao động"
+      "hợp đồng lao động",
+      "vô hiệu"
     ]
   },
   {
@@ -2939,7 +2943,8 @@
     "fullReference": "Khoản 2 Điều 49 Bộ luật Lao động 2019",
     "content": "Điều 49. Hợp đồng lao động vô hiệu\n2. Hợp đồng lao động vô hiệu từng phần khi nội dung của phần đó vi phạm pháp luật nhưng không ảnh hưởng đến các phần còn lại của hợp đồng.",
     "keywords": [
-      "hợp đồng lao động"
+      "hợp đồng lao động",
+      "vô hiệu"
     ]
   },
   {
@@ -2950,7 +2955,8 @@
     "fullReference": "Điều 50 Bộ luật Lao động 2019",
     "content": "Điều 50. Thẩm quyền tuyên bố hợp đồng lao động vô hiệu\nTòa án nhân dân có quyền tuyên bố hợp đồng lao động vô hiệu.",
     "keywords": [
-      "hợp đồng lao động"
+      "hợp đồng lao động",
+      "vô hiệu"
     ]
   },
   {
@@ -2963,7 +2969,8 @@
     "fullReference": "Điểm a Khoản 1 Điều 51 Bộ luật Lao động 2019",
     "content": "Điều 51. Xử lý hợp đồng lao động vô hiệu\n1. Khi hợp đồng lao động bị tuyên bố vô hiệu từng phần thì xử lý như sau:\na) Quyền, nghĩa vụ và lợi ích của hai bên được giải quyết theo thỏa ước lao động tập thể đang áp dụng; trường hợp không có thỏa ước lao động tập thể thì thực hiện theo quy định của pháp luật;",
     "keywords": [
-      "hợp đồng lao động"
+      "hợp đồng lao động",
+      "vô hiệu"
     ]
   },
   {
@@ -2976,7 +2983,8 @@
     "fullReference": "Điểm b Khoản 1 Điều 51 Bộ luật Lao động 2019",
     "content": "Điều 51. Xử lý hợp đồng lao động vô hiệu\n1. Khi hợp đồng lao động bị tuyên bố vô hiệu từng phần thì xử lý như sau:\nb) Hai bên tiến hành sửa đổi, bổ sung phần của hợp đồng lao động bị tuyên bố vô hiệu để phù hợp với thỏa ước lao động tập thể hoặc pháp luật về lao động.",
     "keywords": [
-      "hợp đồng lao động"
+      "hợp đồng lao động",
+      "vô hiệu"
     ]
   },
   {
@@ -2989,7 +2997,8 @@
     "content": "Điều 51. Xử lý hợp đồng lao động vô hiệu\n2. Khi hợp đồng lao động bị tuyên bố vô hiệu toàn bộ thì quyền, nghĩa vụ và lợi ích của người lao động được giải quyết theo quy định của pháp luật; trường hợp do ký sai thẩm quyền thì hai bên ký lại.",
     "keywords": [
       "người lao động",
-      "hợp đồng lao động"
+      "hợp đồng lao động",
+      "vô hiệu"
     ]
   },
   {
@@ -3001,7 +3010,8 @@
     "fullReference": "Khoản 3 Điều 51 Bộ luật Lao động 2019",
     "content": "Điều 51. Xử lý hợp đồng lao động vô hiệu\n3. Chính phủ quy định chi tiết Điều này.\n\nMục 5\nCHO THUÊ LẠI LAO ĐỘNG",
     "keywords": [
-      "hợp đồng lao động"
+      "hợp đồng lao động",
+      "vô hiệu"
     ]
   },
   {
@@ -3433,7 +3443,7 @@
     "article": "Điều 58",
     "clause": "Khoản 5",
     "fullReference": "Khoản 5 Điều 58 Bộ luật Lao động 2019",
-    "content": "Điều 58. Quyền và nghĩa vụ của người lao động thuê lại\n5. Thỏa thuận chấm dứt hợp đồng lao động với doanh nghiệp cho thuê lại lao động để giao kết hợp đồng lao động với bên thuê lại lao động.\n\nBộ luật Lao động nước Cộng hòa xã hội chủ nghĩa Việt Nam 2019\nChương IV. GIÁO DỤC NGHỀ NGHIỆP VÀ PHÁT TRIỂN KỸ NĂNG NGHỀ\nChương V\n→\n\nChương IV\nGIÁO DỤC NGHỀ NGHIỆP VÀ PHÁT TRIỂN KỸ NĂNG NGHỀ",
+    "content": "Điều 58. Quyền và nghĩa vụ của người lao động thuê lại\n5. Thỏa thuận chấm dứt hợp đồng lao động với doanh nghiệp cho thuê lại lao động để giao kết hợp đồng lao động với bên thuê lại lao động.\n\nBộ luật Lao động nước Cộng hòa xã hội chủ nghĩa Việt Nam 2019\nChương IV. GIÁO DỤC NGHỀ NGHIỆP VÀ PHÁT TRIỂN KỸ NĂNG NGHỀ\nChương V\n\nChương IV\nGIÁO DỤC NGHỀ NGHIỆP VÀ PHÁT TRIỂN KỸ NĂNG NGHỀ",
     "keywords": [
       "người lao động",
       "hợp đồng lao động"
@@ -3682,7 +3692,7 @@
     "article": "Điều 62",
     "clause": "Khoản 3",
     "fullReference": "Khoản 3 Điều 62 Bộ luật Lao động 2019",
-    "content": "Điều 62. Hợp đồng đào tạo nghề giữa người sử dụng lao động, người lao động và chi phí đào tạo nghề\n3. Chi phí đào tạo bao gồm các khoản chi có chứng từ hợp lệ về chi phí trả cho người dạy, tài liệu học tập, trường, lớp, máy, thiết bị, vật liệu thực hành, các chi phí khác hỗ trợ cho người học và tiền lương, tiền đóng bảo hiểm xã hội, bảo hiểm y tế, bảo hiểm thất nghiệp cho người học trong thời gian đi học. Trường hợp người lao động được gửi đi đào tạo ở nước ngoài thì chi phí đào tạo còn bao gồm chi phí\nđi lại, chi phí sinh hoạt trong thời gian đào tạo.\n\nBộ luật Lao động nước Cộng hòa xã hội chủ nghĩa Việt Nam 2019\nChương V. ĐỐI THOẠI TẠI NƠI LÀM VIỆC, THƯƠNG LƯỢNG TẬP THỂ, THỎA ƯỚC LAO ĐỘNG TẬP THỂ\nChương VI\n→\n\nChương V\nĐỐI THOẠI TẠI NƠI LÀM VIỆC, THƯƠNG LƯỢNG TẬP THỂ, THỎA ƯỚC LAO ĐỘNG TẬP THỂ\n\nMục 1\nĐỐI THOẠI TẠI NƠI LÀM VIỆC",
+    "content": "Điều 62. Hợp đồng đào tạo nghề giữa người sử dụng lao động, người lao động và chi phí đào tạo nghề\n3. Chi phí đào tạo bao gồm các khoản chi có chứng từ hợp lệ về chi phí trả cho người dạy, tài liệu học tập, trường, lớp, máy, thiết bị, vật liệu thực hành, các chi phí khác hỗ trợ cho người học và tiền lương, tiền đóng bảo hiểm xã hội, bảo hiểm y tế, bảo hiểm thất nghiệp cho người học trong thời gian đi học. Trường hợp người lao động được gửi đi đào tạo ở nước ngoài thì chi phí đào tạo còn bao gồm chi phí\nđi lại, chi phí sinh hoạt trong thời gian đào tạo.\n\nBộ luật Lao động nước Cộng hòa xã hội chủ nghĩa Việt Nam 2019\nChương V. ĐỐI THOẠI TẠI NƠI LÀM VIỆC, THƯƠNG LƯỢNG TẬP THỂ, THỎA ƯỚC LAO ĐỘNG TẬP THỂ\nChương VI\n\nChương V\nĐỐI THOẠI TẠI NƠI LÀM VIỆC, THƯƠNG LƯỢNG TẬP THỂ, THỎA ƯỚC LAO ĐỘNG TẬP THỂ\n\nMục 1\nĐỐI THOẠI TẠI NƠI LÀM VIỆC",
     "keywords": [
       "người lao động",
       "người sử dụng lao động",
@@ -4626,7 +4636,9 @@
     "clause": "Khoản 1",
     "fullReference": "Khoản 1 Điều 86 Bộ luật Lao động 2019",
     "content": "Điều 86. Thỏa ước lao động tập thể vô hiệu\n1. Thỏa ước lao động tập thể vô hiệu từng phần khi một hoặc một số nội dung trong thỏa ước lao động tập thể vi phạm pháp luật.",
-    "keywords": []
+    "keywords": [
+      "vô hiệu"
+    ]
   },
   {
     "id": "45_2019_QH14_Điều_86_Khoản_2_Điểm_a",
@@ -4637,7 +4649,9 @@
     "point": "Điểm a",
     "fullReference": "Điểm a Khoản 2 Điều 86 Bộ luật Lao động 2019",
     "content": "Điều 86. Thỏa ước lao động tập thể vô hiệu\n2. Thỏa ước lao động tập thể vô hiệu toàn bộ thuộc một trong các trường hợp sau đây:\na) Toàn bộ nội dung thỏa ước lao động tập thể vi phạm pháp luật;",
-    "keywords": []
+    "keywords": [
+      "vô hiệu"
+    ]
   },
   {
     "id": "45_2019_QH14_Điều_86_Khoản_2_Điểm_b",
@@ -4648,7 +4662,9 @@
     "point": "Điểm b",
     "fullReference": "Điểm b Khoản 2 Điều 86 Bộ luật Lao động 2019",
     "content": "Điều 86. Thỏa ước lao động tập thể vô hiệu\n2. Thỏa ước lao động tập thể vô hiệu toàn bộ thuộc một trong các trường hợp sau đây:\nb) Người ký kết không đúng thẩm quyền;",
-    "keywords": []
+    "keywords": [
+      "vô hiệu"
+    ]
   },
   {
     "id": "45_2019_QH14_Điều_86_Khoản_2_Điểm_c",
@@ -4659,7 +4675,9 @@
     "point": "Điểm c",
     "fullReference": "Điểm c Khoản 2 Điều 86 Bộ luật Lao động 2019",
     "content": "Điều 86. Thỏa ước lao động tập thể vô hiệu\n2. Thỏa ước lao động tập thể vô hiệu toàn bộ thuộc một trong các trường hợp sau đây:\nc) Không tuân thủ đúng quy trình thương lượng, ký kết thỏa ước lao động tập thể.",
-    "keywords": []
+    "keywords": [
+      "vô hiệu"
+    ]
   },
   {
     "id": "45_2019_QH14_Điều_87",
@@ -4668,7 +4686,9 @@
     "article": "Điều 87",
     "fullReference": "Điều 87 Bộ luật Lao động 2019",
     "content": "Điều 87. Thẩm quyền tuyên bố thỏa ước lao động tập thể vô hiệu\nTòa án nhân dân có quyền tuyên bố thỏa ước lao động tập thể vô hiệu.",
-    "keywords": []
+    "keywords": [
+      "vô hiệu"
+    ]
   },
   {
     "id": "45_2019_QH14_Điều_88",
@@ -4678,7 +4698,8 @@
     "fullReference": "Điều 88 Bộ luật Lao động 2019",
     "content": "Điều 88. Xử lý thỏa ước lao động tập thể vô hiệu\nKhi thỏa ước lao động tập thể bị tuyên bố vô hiệu thì quyền, nghĩa vụ và lợi ích của các bên ghi trong thỏa ước lao động tập thể tương ứng với toàn bộ hoặc phần bị tuyên bố vô hiệu được giải quyết theo quy định của pháp luật và các thỏa thuận hợp pháp trong hợp đồng lao động.",
     "keywords": [
-      "hợp đồng lao động"
+      "hợp đồng lao động",
+      "vô hiệu"
     ]
   },
   {
@@ -4687,7 +4708,7 @@
     "domain": "LABOR",
     "article": "Điều 89",
     "fullReference": "Điều 89 Bộ luật Lao động 2019",
-    "content": "Điều 89. Chi phí thương lượng, ký kết thỏa ước lao động tập thể\nMọi chi phí cho việc thương lượng, ký kết, sửa đổi, bổ sung, gửi và công bố thỏa ước lao động tập thể do phía người sử dụng lao động chi trả.\n\nBộ luật Lao động nước Cộng hòa xã hội chủ nghĩa Việt Nam 2019\nChương VI. TIỀN LƯƠNG\nChương VII\n→\n\nChương VI\nTIỀN LƯƠNG",
+    "content": "Điều 89. Chi phí thương lượng, ký kết thỏa ước lao động tập thể\nMọi chi phí cho việc thương lượng, ký kết, sửa đổi, bổ sung, gửi và công bố thỏa ước lao động tập thể do phía người sử dụng lao động chi trả.\n\nBộ luật Lao động nước Cộng hòa xã hội chủ nghĩa Việt Nam 2019\nChương VI. TIỀN LƯƠNG\nChương VII\n\nChương VI\nTIỀN LƯƠNG",
     "keywords": [
       "người sử dụng lao động",
       "tiền lương"
@@ -5008,7 +5029,8 @@
     "content": "Điều 97. Kỳ hạn trả lương\n4. Trường hợp vì lý do bất khả kháng mà người sử dụng lao động đã tìm mọi biện pháp khắc phục nhưng không thể trả lương đúng hạn thì không được chậm quá 30 ngày; nếu trả lương chậm từ 15 ngày trở lên thì người sử dụng lao động phải đền bù cho người lao động một khoản tiền ít nhất bằng số tiền lãi của số tiền trả chậm tính theo lãi suất huy động tiền gửi có kỳ hạn 01 tháng do ngân hàng nơi người sử dụng lao động mở tài khoản trả lương cho người lao động công bố tại thời điểm trả lương.",
     "keywords": [
       "người lao động",
-      "người sử dụng lao động"
+      "người sử dụng lao động",
+      "lãi suất"
     ]
   },
   {
@@ -5287,7 +5309,7 @@
     "article": "Điều 104",
     "clause": "Khoản 2",
     "fullReference": "Khoản 2 Điều 104 Bộ luật Lao động 2019",
-    "content": "Điều 104. Thưởng\n2. Quy chế thưởng do người sử dụng lao động quyết định và công bố công khai tại nơi làm việc sau khi tham khảo ý kiến của tổ chức đại diện người lao động tại cơ sở đối với nơi có tổ chức đại diện người lao động tại cơ sở.\n\nBộ luật Lao động nước Cộng hòa xã hội chủ nghĩa Việt Nam 2019\nChương VII. THỜI GIỜ LÀM VIỆC, THỜI GIỜ NGHỈ NGƠI\nChương VIII\n→\n\nChương VII\nTHỜI GIỜ LÀM VIỆC, THỜI GIỜ NGHỈ NGƠI\n\nMục 1\nTHỜI GIỜ LÀM VIỆC",
+    "content": "Điều 104. Thưởng\n2. Quy chế thưởng do người sử dụng lao động quyết định và công bố công khai tại nơi làm việc sau khi tham khảo ý kiến của tổ chức đại diện người lao động tại cơ sở đối với nơi có tổ chức đại diện người lao động tại cơ sở.\n\nBộ luật Lao động nước Cộng hòa xã hội chủ nghĩa Việt Nam 2019\nChương VII. THỜI GIỜ LÀM VIỆC, THỜI GIỜ NGHỈ NGƠI\nChương VIII\n\nChương VII\nTHỜI GIỜ LÀM VIỆC, THỜI GIỜ NGHỈ NGƠI\n\nMục 1\nTHỜI GIỜ LÀM VIỆC",
     "keywords": [
       "người lao động",
       "người sử dụng lao động"
@@ -5879,7 +5901,7 @@
     "domain": "LABOR",
     "article": "Điều 116",
     "fullReference": "Điều 116 Bộ luật Lao động 2019",
-    "content": "Điều 116. Thời giờ làm việc, thời giờ nghỉ ngơi đối với người làm công việc có tính chất đặc biệt\nĐối với các công việc có tính chất đặc biệt trong lĩnh vực vận tải đường bộ, đường sắt, đường thủy, đường hàng không; thăm dò, khai thác dầu khí trên biển; làm việc trên biển; trong lĩnh vực nghệ thuật; sử dụng kỹ thuật bức xạ và hạt nhân; ứng dụng kỹ thuật sóng cao tần; tin học, công nghệ tin học; nghiên cứu ứng dụng khoa học, công nghệ tiên tiến; thiết kế công nghiệp; công việc của thợ lặn; công việc trong hầm lò; công việc sản xuất có tính thời vụ, công việc gia công theo đơn đặt hàng; công việc phải thường trực 24/24 giờ; các công việc có tính chất đặc biệt khác do Chính phủ quy định thì các Bộ, ngành quản lý quy định cụ thể thời giờ làm việc, thời giờ nghỉ ngơi sau khi thống nhất với Bộ Lao động - Thương binh và Xã hội và phải tuân thủ quy định tại Điều 109 của Bộ luật này.\n\nBộ luật Lao động nước Cộng hòa xã hội chủ nghĩa Việt Nam 2019\nChương VIII. KỶ LUẬT LAO ĐỘNG, TRÁCH NHIỆM VẬT CHẤT\nChương IX\n→\n\nChương VIII\nKỶ LUẬT LAO ĐỘNG, TRÁCH NHIỆM VẬT CHẤT\n\nMục 1\nKỶ LUẬT LAO ĐỘNG",
+    "content": "Điều 116. Thời giờ làm việc, thời giờ nghỉ ngơi đối với người làm công việc có tính chất đặc biệt\nĐối với các công việc có tính chất đặc biệt trong lĩnh vực vận tải đường bộ, đường sắt, đường thủy, đường hàng không; thăm dò, khai thác dầu khí trên biển; làm việc trên biển; trong lĩnh vực nghệ thuật; sử dụng kỹ thuật bức xạ và hạt nhân; ứng dụng kỹ thuật sóng cao tần; tin học, công nghệ tin học; nghiên cứu ứng dụng khoa học, công nghệ tiên tiến; thiết kế công nghiệp; công việc của thợ lặn; công việc trong hầm lò; công việc sản xuất có tính thời vụ, công việc gia công theo đơn đặt hàng; công việc phải thường trực 24/24 giờ; các công việc có tính chất đặc biệt khác do Chính phủ quy định thì các Bộ, ngành quản lý quy định cụ thể thời giờ làm việc, thời giờ nghỉ ngơi sau khi thống nhất với Bộ Lao động - Thương binh và Xã hội và phải tuân thủ quy định tại Điều 109 của Bộ luật này.\n\nBộ luật Lao động nước Cộng hòa xã hội chủ nghĩa Việt Nam 2019\nChương VIII. KỶ LUẬT LAO ĐỘNG, TRÁCH NHIỆM VẬT CHẤT\nChương IX\n\nChương VIII\nKỶ LUẬT LAO ĐỘNG, TRÁCH NHIỆM VẬT CHẤT\n\nMục 1\nKỶ LUẬT LAO ĐỘNG",
     "keywords": []
   },
   {
@@ -6600,7 +6622,7 @@
     "domain": "LABOR",
     "article": "Điều 131",
     "fullReference": "Điều 131 Bộ luật Lao động 2019",
-    "content": "Điều 131. Khiếu nại về kỷ luật lao động, trách nhiệm vật chất\nNgười bị xử lý kỷ luật lao động, bị tạm đình chỉ công việc hoặc phải bồi thường theo chế độ trách nhiệm vật chất nếu thấy không thỏa đáng có quyền khiếu nại với người sử dụng lao động, với cơ quan có thẩm quyền theo quy định của pháp luật hoặc yêu cầu giải quyết tranh chấp lao động theo trình tự do pháp luật quy định.\n\nChính phủ quy định chi tiết Điều này.\n\nBộ luật Lao động nước Cộng hòa xã hội chủ nghĩa Việt Nam 2019\nChương IX. AN TOÀN, VỆ SINH LAO ĐỘNG\nChương X\n→\n\nChương IX\nAN TOÀN, VỆ SINH LAO ĐỘNG",
+    "content": "Điều 131. Khiếu nại về kỷ luật lao động, trách nhiệm vật chất\nNgười bị xử lý kỷ luật lao động, bị tạm đình chỉ công việc hoặc phải bồi thường theo chế độ trách nhiệm vật chất nếu thấy không thỏa đáng có quyền khiếu nại với người sử dụng lao động, với cơ quan có thẩm quyền theo quy định của pháp luật hoặc yêu cầu giải quyết tranh chấp lao động theo trình tự do pháp luật quy định.\n\nChính phủ quy định chi tiết Điều này.\n\nBộ luật Lao động nước Cộng hòa xã hội chủ nghĩa Việt Nam 2019\nChương IX. AN TOÀN, VỆ SINH LAO ĐỘNG\nChương X\n\nChương IX\nAN TOÀN, VỆ SINH LAO ĐỘNG",
     "keywords": [
       "người sử dụng lao động"
     ]
@@ -6656,7 +6678,7 @@
     "article": "Điều 134",
     "clause": "Khoản 2",
     "fullReference": "Khoản 2 Điều 134 Bộ luật Lao động 2019",
-    "content": "Điều 134. Bảo đảm an toàn, vệ sinh lao động tại nơi làm việc\n2. Người lao động có trách nhiệm chấp hành quy định, nội quy, quy trình, yêu cầu về an toàn, vệ sinh lao động; tuân thủ pháp luật và nắm vững kiến thức, kỹ năng về các biện pháp bảo đảm an toàn, vệ sinh lao động tại nơi làm việc.\n\nBộ luật Lao động nước Cộng hòa xã hội chủ nghĩa Việt Nam 2019\nChương X. NHỮNG QUY ĐỊNH RIÊNG ĐỐI VỚI LAO ĐỘNG NỮ VÀ BẢO ĐẢM BÌNH ĐẲNG GIỚI\nChương XI\n→\n\nChương X\nNHỮNG QUY ĐỊNH RIÊNG ĐỐI VỚI LAO ĐỘNG NỮ VÀ BẢO ĐẢM BÌNH ĐẲNG GIỚI",
+    "content": "Điều 134. Bảo đảm an toàn, vệ sinh lao động tại nơi làm việc\n2. Người lao động có trách nhiệm chấp hành quy định, nội quy, quy trình, yêu cầu về an toàn, vệ sinh lao động; tuân thủ pháp luật và nắm vững kiến thức, kỹ năng về các biện pháp bảo đảm an toàn, vệ sinh lao động tại nơi làm việc.\n\nBộ luật Lao động nước Cộng hòa xã hội chủ nghĩa Việt Nam 2019\nChương X. NHỮNG QUY ĐỊNH RIÊNG ĐỐI VỚI LAO ĐỘNG NỮ VÀ BẢO ĐẢM BÌNH ĐẲNG GIỚI\nChương XI\n\nChương X\nNHỮNG QUY ĐỊNH RIÊNG ĐỐI VỚI LAO ĐỘNG NỮ VÀ BẢO ĐẢM BÌNH ĐẲNG GIỚI",
     "keywords": [
       "người lao động"
     ]
@@ -6968,7 +6990,7 @@
     "article": "Điều 142",
     "clause": "Khoản 2",
     "fullReference": "Khoản 2 Điều 142 Bộ luật Lao động 2019",
-    "content": "Điều 142. Nghề, công việc có ảnh hưởng xấu tới chức năng sinh sản và nuôi con\n2. Người sử dụng lao động phải cung cấp đầy đủ thông tin về tính chất nguy hiểm, nguy cơ, yêu cầu của công việc để người lao động lựa chọn và phải bảo đảm điều kiện an toàn, vệ sinh lao động cho người lao động theo quy định khi sử dụng họ làm công việc thuộc danh mục quy định tại khoản 1 Điều này.\n\nBộ luật Lao động nước Cộng hòa xã hội chủ nghĩa Việt Nam 2019\nChương XI. NHỮNG QUY ĐỊNH RIÊNG ĐỐI VỚI LAO ĐỘNG CHƯA THÀNH NIÊN VÀ MỘT SỐ LAO ĐỘNG KHÁC\nChương XII\n→\n\nChương XI\nNHỮNG QUY ĐỊNH RIÊNG ĐỐI VỚI LAO ĐỘNG CHƯA THÀNH NIÊN VÀ MỘT SỐ LAO ĐỘNG KHÁC\n\nMục 1\nLAO ĐỘNG CHƯA THÀNH NIÊN",
+    "content": "Điều 142. Nghề, công việc có ảnh hưởng xấu tới chức năng sinh sản và nuôi con\n2. Người sử dụng lao động phải cung cấp đầy đủ thông tin về tính chất nguy hiểm, nguy cơ, yêu cầu của công việc để người lao động lựa chọn và phải bảo đảm điều kiện an toàn, vệ sinh lao động cho người lao động theo quy định khi sử dụng họ làm công việc thuộc danh mục quy định tại khoản 1 Điều này.\n\nBộ luật Lao động nước Cộng hòa xã hội chủ nghĩa Việt Nam 2019\nChương XI. NHỮNG QUY ĐỊNH RIÊNG ĐỐI VỚI LAO ĐỘNG CHƯA THÀNH NIÊN VÀ MỘT SỐ LAO ĐỘNG KHÁC\nChương XII\n\nChương XI\nNHỮNG QUY ĐỊNH RIÊNG ĐỐI VỚI LAO ĐỘNG CHƯA THÀNH NIÊN VÀ MỘT SỐ LAO ĐỘNG KHÁC\n\nMục 1\nLAO ĐỘNG CHƯA THÀNH NIÊN",
     "keywords": [
       "người lao động",
       "người sử dụng lao động"
@@ -8142,7 +8164,7 @@
     "domain": "LABOR",
     "article": "Điều 167",
     "fullReference": "Điều 167 Bộ luật Lao động 2019",
-    "content": "Điều 167. Người lao động nhận công việc về làm tại nhà\nNgười lao động có thể thỏa thuận với người sử dụng lao động để nhận việc về làm tại nhà.\n\nBộ luật Lao động nước Cộng hòa xã hội chủ nghĩa Việt Nam 2019\nChương XII. BẢO HIỂM XÃ HỘI, BẢO HIỂM Y TẾ, BẢO HIỂM THẤT NGHIỆP\nChương XIII\n→\n\nChương XII\nBẢO HIỂM XÃ HỘI, BẢO HIỂM Y TẾ, BẢO HIỂM THẤT NGHIỆP",
+    "content": "Điều 167. Người lao động nhận công việc về làm tại nhà\nNgười lao động có thể thỏa thuận với người sử dụng lao động để nhận việc về làm tại nhà.\n\nBộ luật Lao động nước Cộng hòa xã hội chủ nghĩa Việt Nam 2019\nChương XII. BẢO HIỂM XÃ HỘI, BẢO HIỂM Y TẾ, BẢO HIỂM THẤT NGHIỆP\nChương XIII\n\nChương XII\nBẢO HIỂM XÃ HỘI, BẢO HIỂM Y TẾ, BẢO HIỂM THẤT NGHIỆP",
     "keywords": [
       "người lao động",
       "người sử dụng lao động"
@@ -8242,7 +8264,7 @@
     "article": "Điều 169",
     "clause": "Khoản 5",
     "fullReference": "Khoản 5 Điều 169 Bộ luật Lao động 2019",
-    "content": "Điều 169. Tuổi nghỉ hưu\n5. Chính phủ quy định chi tiết Điều này.\n\nBộ luật Lao động nước Cộng hòa xã hội chủ nghĩa Việt Nam 2019\nChương XIII. TỔ CHỨC ĐẠI DIỆN NGƯỜI LAO ĐỘNG TẠI CƠ SỞ\nChương XIV\n→\n\nChương XIII\nTỔ CHỨC ĐẠI DIỆN NGƯỜI LAO ĐỘNG TẠI CƠ SỞ",
+    "content": "Điều 169. Tuổi nghỉ hưu\n5. Chính phủ quy định chi tiết Điều này.\n\nBộ luật Lao động nước Cộng hòa xã hội chủ nghĩa Việt Nam 2019\nChương XIII. TỔ CHỨC ĐẠI DIỆN NGƯỜI LAO ĐỘNG TẠI CƠ SỞ\nChương XIV\n\nChương XIII\nTỔ CHỨC ĐẠI DIỆN NGƯỜI LAO ĐỘNG TẠI CƠ SỞ",
     "keywords": [
       "người lao động"
     ]
@@ -8562,7 +8584,8 @@
     "content": "Điều 175. Các hành vi bị nghiêm cấm đối với người sử dụng lao động liên quan đến thành lập, gia nhập và hoạt động của tổ chức đại diện người lao động tại cơ sở\n2. Can thiệp, thao túng quá trình thành lập, bầu cử, xây dựng kế hoạch công tác và tổ chức thực hiện các hoạt động của tổ chức đại diện người lao động tại cơ sở, bao gồm cả việc hỗ trợ tài chính hoặc các biện pháp kinh tế khác nhằm làm vô hiệu hóa hoặc suy yếu việc thực hiện chức năng đại diện của tổ chức đại diện người lao động tại cơ sở hoặc phân biệt đối xử giữa các tổ chức đại diện người lao động tại cơ sở.",
     "keywords": [
       "người lao động",
-      "người sử dụng lao động"
+      "người sử dụng lao động",
+      "vô hiệu"
     ]
   },
   {
@@ -8806,7 +8829,7 @@
     "article": "Điều 178",
     "clause": "Khoản 8",
     "fullReference": "Khoản 8 Điều 178 Bộ luật Lao động 2019",
-    "content": "Điều 178. Quyền và nghĩa vụ của tổ chức đại diện người lao động tại cơ sở trong quan hệ lao động\n8. Các quyền và nghĩa vụ khác theo quy định của pháp luật.\n\nBộ luật Lao động nước Cộng hòa xã hội chủ nghĩa Việt Nam 2019\nChương XIV. GIẢI QUYẾT TRANH CHẤP LAO ĐỘNG\nChương XV\n→\n\nChương XIV\nGIẢI QUYẾT TRANH CHẤP LAO ĐỘNG\n\nMục 1\nNHỮNG QUY ĐỊNH CHUNG VỀ GIẢI QUYẾT TRANH CHẤP LAO ĐỘNG",
+    "content": "Điều 178. Quyền và nghĩa vụ của tổ chức đại diện người lao động tại cơ sở trong quan hệ lao động\n8. Các quyền và nghĩa vụ khác theo quy định của pháp luật.\n\nBộ luật Lao động nước Cộng hòa xã hội chủ nghĩa Việt Nam 2019\nChương XIV. GIẢI QUYẾT TRANH CHẤP LAO ĐỘNG\nChương XV\n\nChương XIV\nGIẢI QUYẾT TRANH CHẤP LAO ĐỘNG\n\nMục 1\nNHỮNG QUY ĐỊNH CHUNG VỀ GIẢI QUYẾT TRANH CHẤP LAO ĐỘNG",
     "keywords": [
       "người lao động"
     ]

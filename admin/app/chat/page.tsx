@@ -24,7 +24,7 @@ import {
 } from '@/lib/api-client';
 
 const DOMAIN_OPTIONS = [
-  { value: 'all', label: 'Tất cả (5 Bộ luật)' },
+  { value: 'all', label: 'Tất cả (6 Bộ luật)' },
   { value: 'Giao thông', label: 'Giao thông' },
   { value: 'Lao động', label: 'Lao động' },
   { value: 'BHXH', label: 'BHXH' },
@@ -91,7 +91,7 @@ export default function ChatPlaygroundPage() {
       id: 'welcome-msg',
       role: 'assistant',
       content:
-        'Xin chào Quản trị viên! Đây là Sân Thử Nghiệm Hỏi Đáp Pháp Lý AI (Chatbot Playground).\n\nBạn có thể nhập câu hỏi thực tế hoặc bấm chọn các câu hỏi mẫu bên dưới để kiểm chứng trực quan phản xạ của AI: quy trình suy luận (Reasoning Pulse), sinh câu trả lời theo thời gian thực và đối soát căn cứ trích dẫn chính thống từ 5 bộ luật.',
+        'Xin chào Quản trị viên! Đây là Sân Thử Nghiệm Hỏi Đáp Pháp Lý AI (Chatbot Playground).\n\nBạn có thể nhập câu hỏi thực tế hoặc bấm chọn các câu hỏi mẫu bên dưới để kiểm chứng trực quan phản xạ của AI: quy trình suy luận (Reasoning Pulse), sinh câu trả lời theo thời gian thực và đối soát căn cứ trích dẫn chính thống từ 6 bộ luật.',
       timestamp: 'Sẵn sàng',
       isGrounded: true,
       confidenceScore: 1.0,
@@ -263,6 +263,7 @@ export default function ChatPlaygroundPage() {
                   isGrounded: resultData.isGrounded,
                   confidenceScore: resultData.confidenceScore,
                   standaloneQuery: resultData.standaloneQuery,
+                  thoughtTrace: resultData.thoughtTrace,
                   guidedTopics:
                     resultData.guidedTopics && resultData.guidedTopics.length > 0
                       ? resultData.guidedTopics
@@ -313,7 +314,7 @@ export default function ChatPlaygroundPage() {
   return (
     <PageContainer
       title="Sân Thử Nghiệm Hỏi Đáp Pháp Lý AI (Chatbot Playground)"
-      description="Kiểm chứng trực quan luồng suy luận (Reasoning Pulse), sinh câu trả lời theo thời gian thực và đối soát căn cứ trích dẫn 5 bộ luật."
+      description="Kiểm chứng trực quan luồng suy luận (Reasoning Pulse), sinh câu trả lời theo thời gian thực và đối soát căn cứ trích dẫn 6 bộ luật."
       headerEndContent={
         <HStack gap={2} vAlign="center">
           <Badge label={`Phiên: ${sessionId.slice(0, 16)}`} variant="neutral" />
@@ -648,6 +649,47 @@ export default function ChatPlaygroundPage() {
                           })}
                         </div>
                       </div>
+                    )}
+
+                    {/* Chuỗi suy luận ReAct (Thought Trace) có thể đóng/mở bằng Platform Native <details> */}
+                    {msg.thoughtTrace && msg.thoughtTrace.length > 0 && !msg.isThinking && (
+                      <details
+                        style={{
+                          marginTop: '12px',
+                          paddingTop: '10px',
+                          borderTop: '1px solid rgba(255, 255, 255, 0.06)',
+                        }}
+                      >
+                        <summary
+                          style={{
+                            cursor: 'pointer',
+                            fontSize: '11.5px',
+                            fontWeight: 600,
+                            color: '#94A3B8',
+                            userSelect: 'none',
+                          }}
+                        >
+                          🧠 Chuỗi suy luận ReAct ({msg.thoughtTrace.length} bước)
+                        </summary>
+                        <ul
+                          style={{
+                            marginTop: '8px',
+                            marginBottom: 0,
+                            paddingLeft: '18px',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '4px',
+                            fontSize: '11.5px',
+                            color: '#CBD5E1',
+                          }}
+                        >
+                          {msg.thoughtTrace.map((step, sIdx) => (
+                            <li key={`${msg.id}-trace-${sIdx}`} style={{ lineHeight: '1.45' }}>
+                              {step}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
                     )}
                   </div>
                 </div>
