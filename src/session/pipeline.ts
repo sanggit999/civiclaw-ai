@@ -8,7 +8,7 @@ import {
 } from './intent-router.js';
 import { IInputRouter } from './input-router.js';
 import { ConversationPersona, resolveSessionPersona } from './persona.js';
-import { CivicLawAgent } from '../agent/civic-law-agent.js';
+import { CivicLawAgent, isContractClauseAuditRequest } from '../agent/civic-law-agent.js';
 import { formatHonestFallback } from '../agent/domain-landscape.js';
 import { CivicLawAgentResponse } from '../agent/types.js';
 import {
@@ -99,7 +99,7 @@ export class ContextualRagPipeline implements IContextualRagPipeline {
    * Xử lý một lượt hỏi đáp trong phiên hội thoại
    */
   async chat(request: ContextualRagRequest): Promise<ContextualRagResponse> {
-    const { sessionId, query, domain, confidenceThreshold } = request;
+    const { sessionId, query, domain, confidenceThreshold, onProgress } = request;
 
     // 1. Kiểm tra phiên tồn tại, nếu chưa có thì tự động tạo mới (kèm Fallback Guard)
     let session = null;
@@ -129,7 +129,7 @@ export class ContextualRagPipeline implements IContextualRagPipeline {
     let isCondensed = false;
     let sessionPersona: ConversationPersona;
 
-    if (this.inputRouter) {
+    if (this.inputRouter && !isContractClauseAuditRequest(query)) {
       try {
         recentMessages = await this.sessionStore.getRecentMessages(
           effectiveSessionId,
@@ -244,6 +244,7 @@ export class ContextualRagPipeline implements IContextualRagPipeline {
         persona: sessionPersona,
         rawUserQuery: query,
         history: recentMessages,
+        onProgress,
       });
     } catch (err) {
       console.warn('[ContextualRagPipeline] Lỗi xử lý Agent / RAG, trả về thông báo bảo trì UX:', err);

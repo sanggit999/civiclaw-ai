@@ -1,5 +1,5 @@
 import { GroundedCitation, RagQueryResponse } from '../rag/types.js';
-import { AgentDecision, GuidedTopic, LegalDomain } from '../agent/types.js';
+import { AgentDecision, AgentProgressEvent, GuidedTopic, LegalDomain } from '../agent/types.js';
 
 export type MessageRole = 'user' | 'assistant' | 'system';
 
@@ -57,6 +57,7 @@ export interface ContextualRagRequest {
   query: string;
   domain?: string;
   confidenceThreshold?: number;
+  onProgress?: (event: AgentProgressEvent) => void;
 }
 
 /**

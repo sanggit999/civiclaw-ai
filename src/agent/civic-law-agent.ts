@@ -1,12 +1,11 @@
 import {
   AgentDecision,
+  AgentProgressEvent,
   AgentTool,
-  AgentToolName,
   CivicLawAgentOptions,
   CivicLawAgentRequest,
   CivicLawAgentResponse,
   DEFAULT_CIVIC_LAW_AGENT_OPTIONS,
-  DomainLandscapeInfo,
   LegalDomain,
 } from './types.js';
 import {
@@ -17,8 +16,13 @@ import {
   getDomainLandscape,
   isOutOfScopeDomain,
 } from './domain-landscape.js';
+import { ContractAuditorAgent } from '../contract/contract-auditor-agent.js';
+import { ClauseSegmenter } from '../contract/clause-segmenter.js';
+import { ContractAuditReport, RiskLevel } from '../contract/types.js';
+import { RegexCitationVerifier } from '../rag/citation-verifier.js';
 import { GroundedCitation, ILlmProvider, IRagPipeline, RagQueryResponse } from '../rag/types.js';
 import { LegalSearchEngine } from '../search/engine.js';
+import { removeVietnameseDiacritics } from '../search/gap-queue.js';
 import { LegalChunk } from '../ingestion/types.js';
 import { ConversationPersona, DEFAULT_CONVERSATION_PERSONA } from '../session/persona.js';
 
@@ -43,10 +47,159 @@ function isOpenTopicSwitchRequest(query: string): boolean {
   return trimmed.split(/\s+/).length <= 12;
 }
 
+const RISK_LABEL_VI: Record<RiskLevel, string> = {
+  RED_ILLEGAL: '🔴 TRÁI LUẬT / RỦI RO CAO',
+  YELLOW_WARNING: '🟡 CẦN LƯU Ý / ĐÀM PHÁN LẠI',
+  GREEN_SAFE: '🟢 HỢP LỆ / AN TOÀN',
+};
+
+const MIN_AUDIT_QUOTED_CHARS = 15;
+const MIN_CONTRACT_PAYLOAD_CHARS = 20;
+const MIN_SUBQUERY_WORDS = 4;
+const MIN_COMPARE_WORDS = 2;
+const MAX_SIMPLE_COMPARE_SUBJECT_WORDS = 4;
+const DEFAULT_MAX_SUB_QUERIES = 2;
+const SYNTHESIS_LLM_TEMPERATURE = 0.1;
+
+export function isContractClauseAuditRequest(text: string): boolean {
+  const trimmed = (text || '').trim();
+  if (!trimmed) return false;
+  const folded = removeVietnameseDiacritics(trimmed).toLowerCase();
+
+  const hasReviewIntent =
+    /(?:kiem\s+tra|ra\s+soat|tham\s+dinh|audit|check|danh\s+gia|soi\s+bay|co\s+trai\s+luat|co\s+hop\s+phap|co\s+hop\s+le)/i.test(
+      folded
+    );
+  const hasContractNoun = /(?:hop\s+dong|dieu\s+khoan)/i.test(folded);
+  const hasNumberedClause = /(?:^|[\s:"'(])(?:dieu|khoan)\s*\d+\s*(?:[:.]|\s+)/i.test(folded);
+  const citesStatutoryDocument =
+    /(?:nghi\s+dinh|bo\s+luat|luat\s+(?:lao\s+dong|nha\s+o|bhxh|bao\s+hiem|trat\s+tu|dan\s+su)|thong\s+tu)\s*(?:\d{1,4}\/\d{4}|20\d{2})?/i.test(
+      folded
+    );
+  const hasStatuteQuestion =
+    /\b(?:phat\s+bao\s+nhieu|muc\s+phat|la\s+bao\s+lau|bao\s+nhieu\s+ngay|quy\s+dinh\s+o\s+dau)\b/i.test(
+      folded
+    );
+  const isPureDefinitionQuestion =
+    /\b(?:la\s+gi|co\s+nghia\s+la|gom\s+nhung\s+gi|nhu\s+the\s+nao)\b/i.test(folded);
+
+  const hasQuotedOrColonClause =
+    trimmed.includes(':') || new RegExp(`["'“”].{${MIN_AUDIT_QUOTED_CHARS},}["'“”]`).test(trimmed);
+  const hasConcreteClauseDetails =
+    /\d+\s*(?:ngay|thang|nam|%|trieu|dong)/i.test(folded) ||
+    /(?:thu\s+viec|khong\s+dong\s+bhxh|mat.*luong|khong\s+duoc\s+huong\s+luong|siet\s+no|tich\s+thu|don\s+di|bao\s+truoc|hoan\s+coc|lai\s+suat)/i.test(
+      folded
+    );
+
+  // Loại trừ các câu tra cứu điều văn bản quy phạm pháp luật (vd: "Điều 25 Bộ luật Lao động 2019 là bao lâu?")
+  if (citesStatutoryDocument && !hasContractNoun) {
+    return false;
+  }
+
+  if (hasNumberedClause && (hasReviewIntent || hasContractNoun) && !hasStatuteQuestion) {
+    return true;
+  }
+
+  return (
+    hasReviewIntent &&
+    hasContractNoun &&
+    !isPureDefinitionQuestion &&
+    (hasQuotedOrColonClause || hasConcreteClauseDetails)
+  );
+}
+
+function extractContractClausePayload(rawText: string): string {
+  const trimmed = rawText.trim();
+  const colonIdx = trimmed.indexOf(':');
+  if (colonIdx > 0) {
+    const prefixFolded = removeVietnameseDiacritics(trimmed.slice(0, colonIdx)).toLowerCase();
+    const hasClauseBeforeColon = /(?:^|\s)(?:dieu|khoan)\s*\d+$/i.test(prefixFolded.trim());
+    const afterColon = trimmed.slice(colonIdx + 1).trim();
+    if (!hasClauseBeforeColon && afterColon.length >= MIN_CONTRACT_PAYLOAD_CHARS) {
+      return afterColon.replace(/^["'“]+|["'”]+$/g, '').trim();
+    }
+  }
+  return trimmed;
+}
+
+function formatContractAuditChatAnswer(report: ContractAuditReport): string {
+  const lines: string[] = [
+    `**Kết quả rà soát điều khoản (${report.category}) — Điểm an toàn: ${report.safetyScore}/100**`,
+    '',
+  ];
+
+  for (const f of report.findings) {
+    lines.push(`- ${RISK_LABEL_VI[f.riskLevel]} — **${f.clauseTitle}**`);
+    lines.push(`  - *Nhận định:* ${f.reason}`);
+    if (f.statutoryViolations.length > 0) {
+      lines.push(`  - *Căn cứ pháp luật:* [${f.statutoryViolations.join('; ')}]`);
+    }
+    if (f.renegotiationWording) {
+      lines.push(`  - *Gợi ý sửa đổi:* ${f.renegotiationWording}`);
+    }
+  }
+
+  return lines.join('\n');
+}
+
+/**
+ * Tách câu hỏi đa ý / so sánh thành tối đa maxSubQueries truy vấn con độc lập
+ */
+export function decomposeMultiIntentQuery(
+  query: string,
+  maxSubQueries: number = DEFAULT_MAX_SUB_QUERIES
+): string[] {
+  const trimmed = (query || '').trim();
+  if (!trimmed || maxSubQueries < DEFAULT_MAX_SUB_QUERIES) return [];
+
+  // 1. Câu hỏi so sánh có chữ "giữa A với/và B"
+  const compareBetween = trimmed.match(
+    /^(?:(?:hãy|hay)\s+)?so\s*s[aá]nh\s+(.+?)\s+gi[uữ]a\s+(.+?)\s+(?:v[oớ]i|v[aà]|so\s+v[oớ]i)\s+([^?.!]+)[?.!]?$/i
+  );
+  if (compareBetween) {
+    const topic = compareBetween[1].trim();
+    const partA = `${topic} ${compareBetween[2].trim()}`.trim();
+    const partB = `${topic} ${compareBetween[3].trim()}`.trim();
+    return Array.from(new Set([partA, partB])).slice(0, maxSubQueries);
+  }
+
+  // 2. Câu hỏi so sánh tổng quát: "So sánh <prefix> <A> với/và <B>"
+  const compareSimple = trimmed.match(
+    /^(?:(?:hãy|hay)\s+)?so\s*s[aá]nh\s+(.+?)\s+(?:v[oớ]i|v[aà]|so\s+v[oớ]i)\s+([^?.!]+)[?.!]?$/i
+  );
+  if (compareSimple) {
+    const left = compareSimple[1].trim();
+    const right = compareSimple[2].trim();
+    const leftWords = left.split(/\s+/);
+    const rightWords = right.split(/\s+/);
+    if (leftWords.length > rightWords.length + 1 && rightWords.length <= MAX_SIMPLE_COMPARE_SUBJECT_WORDS) {
+      const prefix = leftWords.slice(0, leftWords.length - rightWords.length).join(' ');
+      const subjectA = leftWords.slice(leftWords.length - rightWords.length).join(' ');
+      return Array.from(new Set([`${prefix} ${subjectA}`, `${prefix} ${right}`])).slice(
+        0,
+        maxSubQueries
+      );
+    }
+    if (leftWords.length >= MIN_COMPARE_WORDS && rightWords.length >= MIN_COMPARE_WORDS) {
+      return Array.from(new Set([left, right])).slice(0, maxSubQueries);
+    }
+  }
+
+  // 3. Câu ghép nhiều vế độc lập ngăn cách bởi "; ", "? ", ", còn ", ", đồng thời ", ", và "
+  const parts = trimmed
+    .split(/\s*(?:;|[?]\s+|,\s*(?:và|va|còn|con|đồng\s+thời|dong\s+thoi)\s+)\s*/i)
+    .map((p) => p.replace(/[?.!]+$/g, '').trim())
+    .filter((p) => p.split(/\s+/).length >= MIN_SUBQUERY_WORDS);
+
+  const uniqueParts = Array.from(new Set(parts));
+  return uniqueParts.length >= DEFAULT_MAX_SUB_QUERIES ? uniqueParts.slice(0, maxSubQueries) : [];
+}
+
 export interface CivicLawAgentDependencies {
   ragPipeline?: IRagPipeline;
   llmProvider?: ILlmProvider;
   searchEngine?: LegalSearchEngine;
+  contractAuditor?: ContractAuditorAgent;
 }
 
 /**
@@ -65,6 +218,8 @@ export class CivicLawAgent {
   private ragPipeline?: IRagPipeline;
   private llmProvider?: ILlmProvider;
   private searchEngine?: LegalSearchEngine;
+  private contractAuditor?: ContractAuditorAgent;
+  private citationVerifier = new RegexCitationVerifier();
   private tools: Map<string, AgentTool> = new Map();
 
   constructor(
@@ -78,6 +233,7 @@ export class CivicLawAgent {
     this.ragPipeline = dependencies?.ragPipeline;
     this.llmProvider = dependencies?.llmProvider;
     this.searchEngine = dependencies?.searchEngine;
+    this.contractAuditor = dependencies?.contractAuditor;
 
     this.registerBuiltInTools();
   }
@@ -245,6 +401,61 @@ export class CivicLawAgent {
         return response;
       },
     });
+
+    // 5. Tool Kiểm toán điều khoản hợp đồng ngay trong Chat (Unified Agentic AI)
+    this.tools.set('audit_contract_clause', {
+      name: 'audit_contract_clause',
+      description: 'Thẩm định điều khoản hợp đồng lao động, thuê nhà, vay tài sản và phát hiện bẫy pháp lý.',
+      execute: async (input: { clauseText: string }) => {
+        const auditor =
+          this.contractAuditor ||
+          new ContractAuditorAgent(undefined, {
+            searchEngine: this.searchEngine,
+            llmProvider: this.llmProvider,
+          });
+        const clausePayload = extractContractClausePayload(input.clauseText);
+        // Bảo toàn category từ câu gốc trước khi cắt tiền tố (vd: "...hợp đồng lao động này: ...")
+        const fullCategory = ClauseSegmenter.detectCategory(input.clauseText);
+        const payloadCategory = ClauseSegmenter.detectCategory(clausePayload);
+        const detectedCategory =
+          fullCategory !== 'general_civil' ? fullCategory : payloadCategory;
+        const report = await auditor.auditContract(clausePayload, detectedCategory);
+
+        const seenCitations = new Set<string>();
+        const citations: GroundedCitation[] = [];
+        for (const finding of report.findings) {
+          for (const ref of finding.statutoryViolations) {
+            if (!ref || seenCitations.has(ref)) continue;
+            seenCitations.add(ref);
+            citations.push({
+              fullReference: ref,
+              article: '',
+              docNumber: '',
+              isVerified: true,
+            });
+          }
+        }
+
+        const hasRiskyFinding = report.findings.some((f) => f.riskLevel !== 'GREEN_SAFE');
+        const response: CivicLawAgentResponse = {
+          answer: formatContractAuditChatAnswer(report),
+          isGrounded: !hasRiskyFinding || citations.length > 0,
+          confidenceScore: Number((report.safetyScore / 100).toFixed(2)),
+          citations,
+          verifiedSources: [],
+          fallbackTriggered: false,
+          metadata: {
+            agentMode: 'AUDIT_CONTRACT_CLAUSE',
+            contractCategory: report.category,
+            safetyScore: report.safetyScore,
+            riskTier: report.riskTier,
+            redCount: report.stats.redCount,
+            yellowCount: report.stats.yellowCount,
+          },
+        };
+        return response;
+      },
+    });
   }
 
   /**
@@ -277,8 +488,25 @@ TRUY VẤN THUẬT NGỮ PHÁP LUẬT:`;
   /**
    * Bước 1 của ReAct: Suy luận và ra quyết định hành động (Reason & Decide)
    */
-  private decideAction(query: string, explicitDomain?: string): AgentDecision {
+  private decideAction(
+    query: string,
+    explicitDomain?: string,
+    rawUserQuery?: string
+  ): AgentDecision {
     const trimmed = (query || '').trim();
+    const auditCandidate = (rawUserQuery || trimmed).trim();
+
+    // 0. Kiểm tra Yêu cầu rà soát điều khoản hợp đồng ngay trong Chat
+    if (isContractClauseAuditRequest(auditCandidate)) {
+      return {
+        thought:
+          'Phát hiện yêu cầu thẩm định điều khoản hợp đồng cụ thể. Kích hoạt công cụ audit_contract_clause trên nguyên văn đầu vào.',
+        action: 'audit_contract_clause',
+        actionInput: { clauseText: auditCandidate },
+        confidence: 0.97,
+        isExploratory: false,
+      };
+    }
 
     // 1. Kiểm tra Ngoài phạm vi 5 bộ luật (Out of Scope Check)
     const outOfScope = isOutOfScopeDomain(trimmed);
@@ -338,11 +566,154 @@ TRUY VẤN THUẬT NGỮ PHÁP LUẬT:`;
     };
   }
 
+  private async executeMultiQuerySearch(
+    subQueries: string[],
+    decision: AgentDecision,
+    searchTool: AgentTool,
+    baseInput: Record<string, any>,
+    thoughtTrace: string[],
+    emitProgress: (phase: string, message: string) => void
+  ): Promise<CivicLawAgentResponse> {
+    emitProgress('DECOMPOSING', `Tách câu hỏi đa ý thành ${subQueries.length} truy vấn con...`);
+    thoughtTrace.push(`[Decomposition] Sub-queries (${subQueries.length}): ${subQueries.join(' | ')}`);
+    emitProgress('TOOL_CALL', `Đang tra cứu song song ${subQueries.length} nhánh quy định pháp luật...`);
+
+    const subResults: CivicLawAgentResponse[] = await Promise.all(
+      subQueries.map((sq) =>
+        searchTool.execute({
+          ...baseInput,
+          query: sq,
+          rawUserQuery: sq,
+          skipGapRecording: true,
+        })
+      )
+    );
+
+    const citationMap = new Map<string, GroundedCitation>();
+    const sourceMap = new Map<string, LegalChunk>();
+    let confidenceSum = 0;
+
+    for (const sr of subResults) {
+      confidenceSum += sr.confidenceScore || 0;
+      for (const c of sr.citations || []) {
+        if (!citationMap.has(c.fullReference)) {
+          citationMap.set(c.fullReference, c);
+        }
+      }
+      for (const s of sr.verifiedSources || []) {
+        const key = s.id || s.fullReference;
+        if (!sourceMap.has(key)) {
+          sourceMap.set(key, s);
+        }
+      }
+    }
+
+    const mergedCitations = Array.from(citationMap.values());
+    const mergedSources = Array.from(sourceMap.values());
+    const anyGrounded = subResults.some((r) => !r.fallbackTriggered && r.isGrounded);
+
+    if (!anyGrounded && mergedCitations.length === 0 && mergedSources.length === 0) {
+      emitProgress('SYNTHESIZING', 'Chưa tìm thấy căn cứ khớp; đang ghi nhận khoảng trống tri thức...');
+      const fallbackRes: CivicLawAgentResponse = await searchTool.execute({
+        ...baseInput,
+        skipGapRecording: false,
+      });
+      thoughtTrace.push(
+        `[Iteration 1] Observation: Hoàn tất tra cứu đa ý (${subQueries.length} nhánh) - không có nhánh nào đạt ngưỡng.`
+      );
+      return {
+        ...fallbackRes,
+        domain: fallbackRes.domain || decision.domain,
+        decision,
+        thoughtTrace,
+        metadata: {
+          ...(fallbackRes.metadata || {}),
+          agentMode: 'MULTI_QUERY_SYNTHESIS',
+          subQueries,
+        },
+      };
+    }
+
+    emitProgress('SYNTHESIZING', 'Đang tổng hợp căn cứ pháp luật cho từng vế câu hỏi...');
+    thoughtTrace.push(
+      `[Iteration 1] Observation: Hoàn tất tra cứu đa ý (${subQueries.length} nhánh).`
+    );
+
+    const structuredAnswer = subResults
+      .map((r, i) => {
+        // Guard: nếu LLM tự sinh câu trả lời nhưng không pass CitationVerifier (!isGrounded && !fallbackTriggered), tuyệt đối không lọt văn bản chưa xác thực
+        const safeSubAnswer =
+          !r.isGrounded && !r.fallbackTriggered
+            ? 'Chưa đủ căn cứ pháp lý xác thực (trích dẫn không khớp nguồn văn bản) cho nhánh câu hỏi này.'
+            : r.answer;
+        return `### ${i + 1}. ${subQueries[i]}\n${safeSubAnswer}`;
+      })
+      .join('\n\n');
+
+    let finalAnswer = structuredAnswer;
+    let finalCitations = mergedCitations;
+    const hasUngroundedSubResult = subResults.some((r) => !r.isGrounded && !r.fallbackTriggered);
+
+    if (
+      this.llmProvider &&
+      !subResults.some((r) => r.degradedMode) &&
+      mergedSources.length > 0 &&
+      mergedCitations.length > 0
+    ) {
+      try {
+        const contextText = mergedSources
+          .map((c, idx) => `[NGUỒN ${idx + 1}: ${c.fullReference}]\n${c.content}`)
+          .join('\n---\n');
+        const synthPrompt =
+          `Dựa DUY NHẤT vào các nguồn luật đã xác thực bên dưới, hãy tổng hợp câu trả lời mạch lạc (hoặc bảng so sánh ngắn gọn) giải quyết từng vế sau:\n` +
+          `${subQueries.map((sq, i) => `- Vế ${i + 1}: ${sq}`).join('\n')}\n\n` +
+          `BẮT BUỘC trích dẫn đích danh từng nguồn trong ngoặc vuông [Điểm... Khoản... Điều... Số hiệu...] và không thêm thông tin ngoài nguồn. ` +
+          `Nếu một vế không có dữ liệu trực tiếp trong NGUỒN LUẬT, phải nêu rõ "Chưa tìm thấy căn cứ pháp lý trực tiếp trong cơ sở dữ liệu cho vế này", tuyệt đối KHÔNG suy đoán hoặc lấy mức phạt/quy định của vế khác đắp sang.\n\n` +
+          `NGUỒN LUẬT:\n${contextText}`;
+        const synthResult = await this.llmProvider.generate(synthPrompt, {
+          temperature: SYNTHESIS_LLM_TEMPERATURE,
+        });
+        const check = this.citationVerifier.verify(synthResult.text, mergedSources);
+        if (check.isValid && check.verifiedCitations.length > 0) {
+          finalAnswer = synthResult.text;
+          finalCitations = check.verifiedCitations;
+        }
+      } catch {
+        // Fallback giữ nguyên câu tổng hợp an toàn theo từng vế ở trên
+      }
+    }
+
+    const usedStructuredFallback = finalAnswer === structuredAnswer;
+    const finalIsGrounded = usedStructuredFallback
+      ? finalCitations.length > 0 && !hasUngroundedSubResult
+      : finalCitations.length > 0;
+
+    return {
+      answer: finalAnswer,
+      isGrounded: finalIsGrounded,
+      confidenceScore: Number((confidenceSum / subResults.length).toFixed(2)),
+      citations: finalCitations,
+      verifiedSources: mergedSources,
+      fallbackTriggered: !anyGrounded,
+      degradedMode: subResults.some((r) => r.degradedMode),
+      domain: decision.domain,
+      decision,
+      thoughtTrace,
+      metadata: {
+        agentMode: 'MULTI_QUERY_SYNTHESIS',
+        subQueries,
+      },
+    };
+  }
+
   /**
    * Xử lý một yêu cầu hỏi đáp pháp lý qua chu trình ReAct có giới hạn (Bounded ReAct)
    */
   async process(request: CivicLawAgentRequest): Promise<CivicLawAgentResponse> {
-    const { query, domain, confidenceThreshold, persona, rawUserQuery, history } = request;
+    const { query, domain, confidenceThreshold, persona, rawUserQuery, history, onProgress } = request;
+    const emitProgress = (phase: string, message: string) => {
+      onProgress?.({ phase, message });
+    };
 
     if (!query || !query.trim()) {
       throw new Error('Câu hỏi của người dùng không được để trống.');
@@ -358,7 +729,8 @@ TRUY VẤN THUẬT NGỮ PHÁP LUẬT:`;
       currentIteration++;
 
       // 1. Suy luận ReAct (Reasoning / Thought)
-      const decision = this.decideAction(activeQuery, domain);
+      emitProgress('ROUTING', `Vòng ${currentIteration}: Đang định tuyến công cụ pháp lý phù hợp...`);
+      const decision = this.decideAction(activeQuery, domain, currentIteration === 1 ? rawUserQuery : undefined);
       thoughtTrace.push(`[Iteration ${currentIteration}] Thought: ${decision.thought}`);
       thoughtTrace.push(`[Iteration ${currentIteration}] Action: ${decision.action}`);
 
@@ -386,6 +758,27 @@ TRUY VẤN THUẬT NGỮ PHÁP LUẬT:`;
           skipGapRecording: canRetryAfterThisIteration,
         };
 
+        // Bounded Multi-Query Decomposition (chỉ ở Vòng 1 cho search_legal_code)
+        if (
+          decision.action === 'search_legal_code' &&
+          currentIteration === 1 &&
+          this.config.enableMultiQueryDecomposition &&
+          this.config.maxSubQueries >= 2
+        ) {
+          const subQueries = decomposeMultiIntentQuery(activeQuery, this.config.maxSubQueries);
+          if (subQueries.length >= 2) {
+            return await this.executeMultiQuerySearch(
+              subQueries,
+              decision,
+              tool,
+              toolInput,
+              thoughtTrace,
+              emitProgress
+            );
+          }
+        }
+
+        emitProgress('TOOL_CALL', `Đang thực thi công cụ ${decision.action}...`);
         const result: CivicLawAgentResponse = await tool.execute(toolInput);
         thoughtTrace.push(`[Iteration ${currentIteration}] Observation: Hoàn tất thực thi công cụ ${decision.action}.`);
 
@@ -406,6 +799,10 @@ TRUY VẤN THUẬT NGỮ PHÁP LUẬT:`;
           ((result.fallbackTriggered && !result.isGrounded) || hasNoVerifiedCitations)
         ) {
           hasRetriedQueryRewrite = true;
+          emitProgress(
+            'RETRY_REWRITE',
+            'Kết quả vòng 1 chưa đủ căn cứ, đang chuẩn hóa thuật ngữ pháp luật để tìm lại...'
+          );
           const failureHint = result.fallbackTriggered
             ? 'Truy vấn trước không đạt ngưỡng điểm khớp; hãy bỏ từ đệm và đổi sang cụm từ khóa quy phạm cô đọng hơn.'
             : 'Truy vấn trước tìm ra điều khoản nhưng chưa đúng hành vi người dùng hỏi; hãy đổi sang thuật ngữ văn bản luật chính xác.';
@@ -423,6 +820,7 @@ TRUY VẤN THUẬT NGỮ PHÁP LUẬT:`;
           }
         }
 
+        emitProgress('SYNTHESIZING', 'Đang hoàn tất câu trả lời & xác thực trích dẫn...');
         // Đính kèm thông tin quyết định và chuỗi suy luận ReAct
         return {
           ...result,

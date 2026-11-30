@@ -97,7 +97,7 @@ export const DEFAULT_LABOR_POLICY: ContractPolicy = {
         'trừ toàn bộ lương',
         'giữ toàn bộ lương',
         'không được nhận lương',
-        'không được hưởng lương đã làm',
+        'không được hưởng lương',
       ],
       secondaryKeywords: ['nghỉ việc', 'chấm dứt', 'thôi việc', 'bất kỳ lý do'],
       negativeKeywords: ['không phép', 'tháng 13', 'tháng thứ 13', 'thưởng', 'không có căn cứ', 'tạm ứng'],

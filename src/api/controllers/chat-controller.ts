@@ -58,7 +58,7 @@ export class ChatController {
     const sse = new SseStreamWriter(res);
 
     try {
-      // 1. Báo tiến trình: Đang xử lý ngữ cảnh
+      // 1. Báo tiến trình khởi tạo ngay lập tức, đồng thời chuyển tiếp các phase thực tế từ Pipeline & Agent
       sse.sendProgress('CONDENSING', 'Đang phân tích và tái tạo ngữ cảnh câu hỏi...');
 
       const result = await this.ragPipeline.chat({
@@ -66,6 +66,9 @@ export class ChatController {
         query: body.query.trim(),
         domain: body.domain,
         confidenceThreshold: body.confidenceThreshold,
+        onProgress: ({ phase, message }) => {
+          sse.sendProgress(phase, message);
+        },
       });
 
       // 2. Phát câu hỏi độc lập (nếu có tái tạo)
@@ -97,7 +100,7 @@ export class ChatController {
         sse.sendToken(chunk);
       }
 
-      // 5. Phát sự kiện hoàn tất (done)
+      // 5. Phát sự kiện hoàn tất (done) kèm thoughtTrace của Agent
       sse.sendEvent('done', {
         sessionId: result.sessionId,
         standaloneQuery: result.standaloneQuery,
@@ -107,6 +110,7 @@ export class ChatController {
         domain: result.domain,
         guidedTopics: result.guidedTopics,
         decision: result.decision,
+        thoughtTrace: result.thoughtTrace,
         metadata: {
           timestamp: new Date().toISOString(),
           ...(result.metadata || {}),

@@ -92,7 +92,7 @@ async function bootstrap() {
   );
   const condenser = new RuleAndLlmQueryCondenser(llmProvider);
 
-  // Khởi tạo CivicLawAgent với đầy đủ dependencies (RAG pipeline, LLM, search engine)
+  // Khởi tạo CivicLawAgent với đầy đủ dependencies (RAG pipeline, LLM, search engine, contract auditor)
   const civicLawAgent = new CivicLawAgent(
     {
       enableExploratoryLandscape: true,
@@ -104,6 +104,7 @@ async function bootstrap() {
       ragPipeline,
       llmProvider,
       searchEngine,
+      contractAuditor,
     }
   );
 

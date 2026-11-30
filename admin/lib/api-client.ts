@@ -224,6 +224,7 @@ export interface ChatApiResponse {
     domain?: string;
     guidedTopics?: GuidedTopic[];
     decision?: unknown;
+    thoughtTrace?: string[];
     metadata?: Record<string, unknown>;
   };
   error?: {
@@ -981,6 +982,32 @@ export async function fetchContractVersions(documentId: string): Promise<Contrac
 // 7. Module Sân Thử Nghiệm Hỏi Đáp (Chatbot Playground)
 // ==========================================
 
+function normalizeChatCitations(rawCitations: any[]): ChatCitation[] {
+  if (!Array.isArray(rawCitations)) return [];
+  return rawCitations.map((c: any) => {
+    const docNumber = c.docNumber || c.document_number || c.documentNumber || '';
+    const article = c.article || c.article_number || c.articleNumber || '';
+    const clause = c.clause || c.clause_number || c.clauseNumber || '';
+    const point = c.point || c.point_number || c.pointNumber || '';
+
+    let fullReference = c.fullReference || c.full_reference;
+    if (!fullReference) {
+      const parts = [point, clause, article, docNumber].filter(Boolean);
+      fullReference = parts.join(' ') || 'Căn cứ pháp luật';
+    }
+
+    return {
+      docNumber,
+      article,
+      clause,
+      point,
+      fullReference,
+      title: c.title,
+      isVerified: c.isVerified ?? c.is_verified ?? true,
+    };
+  });
+}
+
 /**
  * Gửi câu hỏi chat tới Central API Gateway
  */
@@ -1009,30 +1036,7 @@ export async function sendChatMessage(request: ChatApiRequest): Promise<ChatApiR
     throw new Error(res?.error?.message || 'Không thể nhận phản hồi từ Gateway');
   }
 
-  // Chuẩn hóa danh sách trích dẫn (Citations)
-  const rawCitations = rawData.citations || rawData.references || [];
-  const citations: ChatCitation[] = rawCitations.map((c: any) => {
-    const docNumber = c.docNumber || c.document_number || c.documentNumber || '';
-    const article = c.article || c.article_number || c.articleNumber || '';
-    const clause = c.clause || c.clause_number || c.clauseNumber || '';
-    const point = c.point || c.point_number || c.pointNumber || '';
-
-    let fullReference = c.fullReference || c.full_reference;
-    if (!fullReference) {
-      const parts = [point, clause, article, docNumber].filter(Boolean);
-      fullReference = parts.join(' ') || 'Căn cứ pháp luật';
-    }
-
-    return {
-      docNumber,
-      article,
-      clause,
-      point,
-      fullReference,
-      title: c.title,
-      isVerified: c.isVerified ?? c.is_verified ?? true,
-    };
-  });
+  const citations = normalizeChatCitations(rawData.citations || rawData.references || []);
 
   return {
     sessionId: rawData.sessionId || request.sessionId || `session-${Date.now()}`,
@@ -1045,12 +1049,35 @@ export async function sendChatMessage(request: ChatApiRequest): Promise<ChatApiR
     domain: rawData.domain,
     guidedTopics: rawData.guidedTopics || rawData.guided_topics || [],
     decision: rawData.decision,
+    thoughtTrace: rawData.thoughtTrace,
     metadata: rawData.metadata,
   };
 }
 
+function parseSseFrame(frameText: string): { event: string; data: any } | null {
+  const lines = frameText.split(/\r?\n/);
+  let eventName = 'message';
+  const dataLines: string[] = [];
+
+  for (const line of lines) {
+    if (line.startsWith('event:')) {
+      eventName = line.slice(6).trim();
+    } else if (line.startsWith('data:')) {
+      dataLines.push(line.slice(5).trim());
+    }
+  }
+
+  if (dataLines.length === 0) return null;
+  const rawPayload = dataLines.join('\n');
+  try {
+    return { event: eventName, data: JSON.parse(rawPayload) };
+  } catch {
+    return { event: eventName, data: rawPayload };
+  }
+}
+
 /**
- * Stream câu hỏi chat dạng SSE với callback token
+ * Stream câu hỏi chat dạng SSE thực (/api/gateway/chat/stream trên browser, fallback REST ở Node test)
  */
 export async function streamChatMessage(
   request: ChatApiRequest,
@@ -1064,34 +1091,131 @@ export async function streamChatMessage(
     throw new Error('Câu hỏi không được để trống');
   }
 
-  // 1. Giai đoạn phân tích ngữ cảnh
+  if (typeof window !== 'undefined' && typeof globalThis.fetch === 'function') {
+    const streamUrl = buildGatewayEndpoint('/chat/stream');
+    const res = await globalThis.fetch(streamUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream',
+      },
+      body: JSON.stringify({
+        query,
+        sessionId: request.sessionId,
+        domain: request.domain,
+        confidenceThreshold: request.confidenceThreshold,
+      }),
+    });
+
+    if (
+      res.ok &&
+      res.headers.get('content-type')?.toLowerCase().includes('text/event-stream') &&
+      res.body
+    ) {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buffer = '';
+      let accumulatedAnswer = '';
+      let latestCitations: ChatCitation[] = [];
+      let latestGuidedTopics: GuidedTopic[] = [];
+      let standaloneQuery: string | undefined;
+      let donePayload: Record<string, any> = {};
+
+      const handleEvent = (frameText: string) => {
+        const parsed = parseSseFrame(frameText);
+        if (!parsed) return;
+        const { event, data } = parsed;
+
+        if (event === 'progress') {
+          onProgress?.(data?.phase || 'working', data?.message || '');
+        } else if (event === 'query_condensed') {
+          standaloneQuery = data?.standaloneQuery || standaloneQuery;
+        } else if (event === 'citations') {
+          latestCitations = normalizeChatCitations(data);
+          if (latestCitations.length > 0) onCitations?.(latestCitations);
+        } else if (event === 'guided_topics') {
+          latestGuidedTopics = Array.isArray(data) ? data : [];
+          if (latestGuidedTopics.length > 0) onGuidedTopics?.(latestGuidedTopics);
+        } else if (event === 'token') {
+          const chunk = typeof data?.chunk === 'string' ? data.chunk : '';
+          if (chunk) {
+            accumulatedAnswer += chunk;
+            onToken(chunk);
+          }
+        } else if (event === 'error') {
+          const errMessage =
+            typeof data === 'string'
+              ? data
+              : data?.message || 'Lỗi xử lý SSE từ Gateway';
+          throw new Error(errMessage);
+        } else if (event === 'done') {
+          donePayload = (data && typeof data === 'object' ? data : {}) as Record<string, any>;
+        }
+      };
+
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) {
+            const tail = decoder.decode();
+            if (tail) buffer += tail;
+            break;
+          }
+          buffer += decoder.decode(value, { stream: true });
+          const parts = buffer.split(/\r?\n\r?\n/);
+          buffer = parts.pop() || '';
+          for (const frame of parts) {
+            if (frame.trim()) handleEvent(frame);
+          }
+        }
+        if (buffer.trim()) handleEvent(buffer);
+      } finally {
+        reader.releaseLock();
+      }
+
+      return {
+        sessionId: donePayload.sessionId || request.sessionId || `session-${Date.now()}`,
+        query,
+        standaloneQuery: donePayload.standaloneQuery || standaloneQuery,
+        answer: accumulatedAnswer || donePayload.answer || '',
+        citations: latestCitations,
+        isGrounded: donePayload.isGrounded ?? latestCitations.length > 0,
+        confidenceScore: donePayload.confidenceScore ?? (latestCitations.length > 0 ? 0.95 : 0.7),
+        domain: donePayload.domain,
+        guidedTopics: donePayload.guidedTopics || latestGuidedTopics,
+        decision: donePayload.decision,
+        thoughtTrace: donePayload.thoughtTrace,
+        metadata: donePayload.metadata,
+      };
+    }
+
+    if (!res.ok && res.status !== 404) {
+      const errText = await res.text().catch(() => res.statusText);
+      throw new HttpError({
+        message: `HTTP ${res.status}: ${errText || res.statusText}`,
+        status: res.status,
+        statusText: res.statusText,
+      });
+    }
+  }
+
+  // Fallback tương thích Node tests / non-SSE endpoint
   onProgress?.('analyzing', 'Đang phân tích & tái tạo ngữ cảnh câu hỏi...');
-
-  // 2. Giai đoạn tìm kiếm đối soát
   onProgress?.('searching', 'Đang đối soát kho dữ liệu 4.715 chunks trên pgvector...');
-
-  // 3. Thực hiện gọi API
   const data = await sendChatMessage(request);
 
-  // 4. Báo cáo căn cứ trích dẫn
   if (data.citations && data.citations.length > 0) {
     onCitations?.(data.citations);
   }
-
-  // 5. Báo cáo các chủ đề định hướng nếu có
   if (data.guidedTopics && data.guidedTopics.length > 0) {
     onGuidedTopics?.(data.guidedTopics);
   }
 
-  // 6. Giai đoạn sinh token câu trả lời
   onProgress?.('synthesizing', 'Đang tổng hợp câu trả lời & xác thực trích dẫn...');
-
   if (data.answer) {
     const tokens = data.answer.split(/(\s+)/);
     for (const token of tokens) {
-      if (token) {
-        onToken(token);
-      }
+      if (token) onToken(token);
     }
   }
 
