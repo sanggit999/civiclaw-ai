@@ -76,7 +76,7 @@ export const SEARCH_MESSAGES = {
   SUCCESS: 'Tìm thấy căn cứ pháp lý phù hợp trong kho văn bản.',
   QUERY_TOO_SHORT: 'Vui lòng nhập câu hỏi pháp lý cụ thể hơn để hệ thống tra cứu chính xác.',
   NOT_FOUND_FALLBACK:
-    'Hệ thống chưa tìm thấy căn cứ pháp lý trong 5 bộ luật hiện hành để trả lời câu hỏi này một cách chính xác tuyệt đối. ' +
+    'Hệ thống chưa tìm thấy căn cứ pháp lý trong 6 văn bản luật hiện hành để trả lời câu hỏi này một cách chính xác tuyệt đối. ' +
     'Câu hỏi đã được tự động ghi nhận vào hàng đợi để Quản trị viên cập nhật bổ sung văn bản luật.',
 };
 

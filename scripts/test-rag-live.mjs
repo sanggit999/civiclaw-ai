@@ -16,7 +16,7 @@ async function testLiveRag() {
   console.log('🏛️  CHẠY THỬ NGHIỆM THỰC TẾ (LIVE E2E): CIVICLAW AI RAG PIPELINE');
   console.log('================================================================\n');
 
-  // 1. Nạp dữ liệu 5 bộ luật từ output của Spec 001
+  // 1. Nạp dữ liệu văn bản luật từ output chuẩn hóa
   const processedDir = path.resolve('data/processed');
   let chunks = [];
   if (fs.existsSync(processedDir)) {
@@ -25,7 +25,7 @@ async function testLiveRag() {
       const fileData = JSON.parse(fs.readFileSync(path.join(processedDir, file), 'utf8'));
       chunks.push(...fileData);
     }
-    console.log(`✅ Đã nạp thành công ${chunks.length} chunks từ 5 bộ luật chính thống trong ${processedDir}.`);
+    console.log(`✅ Đã nạp thành công ${chunks.length} chunks từ ${files.length} tệp văn bản luật trong ${processedDir}.`);
   } else {
     console.warn('⚠️ Không tìm thấy thư mục data/processed.');
   }

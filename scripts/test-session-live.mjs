@@ -19,7 +19,7 @@ async function testLiveSession() {
   console.log('🏛️  CHẠY THỬ NGHIỆM ĐA LƯỢT THỰC TẾ (MULTI-TURN LIVE E2E)');
   console.log('================================================================\n');
 
-  // Nạp 4715 chunks từ 5 bộ luật
+  // Nạp chunks văn bản luật từ data/processed
   const processedDir = path.resolve('data/processed');
   let chunks = [];
   if (fs.existsSync(processedDir)) {

@@ -34,7 +34,7 @@ async function bootstrap() {
   }
 
   // 1. Nạp kho dữ liệu điều luật & cấu hình động system_configs từ Supabase
-  console.log('📚 Đang nạp 4.715 chunks dữ liệu luật...');
+  console.log('📚 Đang nạp kho dữ liệu văn bản pháp luật từ Supabase...');
   let chunks = [];
   try {
     chunks = await readAllProcessedChunks();

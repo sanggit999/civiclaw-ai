@@ -106,7 +106,7 @@ export const DEFAULT_CIVIC_LAW_AGENT_OPTIONS: Required<CivicLawAgentOptions> = {
   enableMultiQueryDecomposition: true,
   maxSubQueries: 2,
   queryRewritePromptTemplate: `Bạn là trợ lý chuyển ngữ truy vấn pháp luật Việt Nam (Query Rewriter).
-Nhiệm vụ: Chuyển câu nói tự nhiên hoặc câu truy vấn chưa tìm trúng điều khoản bên dưới thành MỘT cụm từ khóa CÔ ĐỌNG bằng THUẬT NGỮ PHÁP LUẬT VIỆT NAM chính thức để tìm kiếm chính xác trong 5 văn bản luật (Giao thông đường bộ NĐ 168/2024 & Luật 36/2024, Lao động 2019, BHXH 2024, Nhà ở 2023, Dân sự 2015).
+Nhiệm vụ: Chuyển câu nói tự nhiên hoặc câu truy vấn chưa tìm trúng điều khoản bên dưới thành MỘT cụm từ khóa CÔ ĐỌNG bằng THUẬT NGỮ PHÁP LUẬT VIỆT NAM chính thức để tìm kiếm chính xác trong 6 văn bản luật (Giao thông đường bộ NĐ 168/2024 & Luật 36/2024, Lao động 2019, BHXH 2024, Nhà ở 2023, Dân sự 2015).
 
 YÊU CẦU:
 - Bỏ toàn bộ từ xưng hô (anh, em, tôi, nhờ...) và từ đệm hỏi dư thừa ("tối đa", "là bao lâu", "bao nhiêu tiền", "theo quy định", "như thế nào") để giữ lại cụm danh từ/hành vi pháp lý cô đọng nhất.

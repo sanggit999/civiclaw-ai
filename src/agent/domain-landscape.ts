@@ -7,7 +7,7 @@ import {
 
 /**
  * Cơ sở dữ liệu Siêu dữ liệu & Bản đồ Toàn cảnh (Domain Landscape)
- * của 5 bộ luật cốt lõi trong cơ sở dữ liệu CivicLaw AI:
+ * của 6 văn bản luật thuộc 5 lĩnh vực cốt lõi trong cơ sở dữ liệu CivicLaw AI:
  * 1. TRAFFIC: Nghị định 168/2024/NĐ-CP & Luật Trật tự ATGTĐB 36/2024/QH15
  * 2. LABOR: Bộ luật Lao động 2019 (45/2019/QH14)
  * 3. INSURANCE: Luật Bảo hiểm xã hội 2024 (41/2024/QH15)
@@ -442,7 +442,7 @@ const OUT_OF_SCOPE_DOMAINS: { pattern: RegExp; nameVi: string }[] = [
 ];
 
 /**
- * Kiểm tra xem câu hỏi có thuộc lĩnh vực ngoài cơ sở dữ liệu 5 bộ luật hay không
+ * Kiểm tra xem câu hỏi có thuộc lĩnh vực ngoài cơ sở dữ liệu 6 văn bản luật (5 lĩnh vực) hay không
  */
 export function isOutOfScopeDomain(query: string): { isOutOfScope: boolean; detectedTopic?: string } {
   const trimmed = (query || '').trim();

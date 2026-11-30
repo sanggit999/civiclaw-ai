@@ -149,7 +149,7 @@ export default function ContractPlaygroundPage() {
   return (
     <PageContainer
       title="Sân Thử Nghiệm Kiểm Toán Hợp Đồng (Contract Auditor Testbed)"
-      description="Thử nghiệm trực tiếp Agentic Contract Auditor đối soát các điều khoản hợp đồng cá nhân với 5 Bộ luật chính thống và phát hiện bẫy pháp lý."
+      description="Thử nghiệm trực tiếp Agentic Contract Auditor đối soát các điều khoản hợp đồng cá nhân với 6 văn bản luật chính thống và phát hiện bẫy pháp lý."
     >
       {/* Thanh lựa chọn Preset mẫu nhanh */}
       <Card
@@ -305,7 +305,7 @@ export default function ContractPlaygroundPage() {
                     : 'AN TOÀN'
                 }
                 unit={`(${report.riskScore}/100)`}
-                subtitle="Chỉ số rủi ro tổng hợp dựa trên 5 bộ luật"
+                subtitle="Chỉ số rủi ro tổng hợp dựa trên 6 văn bản luật"
                 badgeLabel={report.overallRisk}
                 badgeVariant={
                   report.overallRisk === 'RED'

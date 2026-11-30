@@ -7,7 +7,7 @@ import { ConversationPersona, detectVietnamesePersona } from './persona.js';
  * Nhiệm vụ:
  * 1. Nhận diện các ý định Chào hỏi / Xã giao (Greeting / Chitchat): "Xin chào", "Em chào anh"...
  * 2. Phản hồi tức thì, tự nhiên theo đúng cặp xưng hô người dùng (< 1ms), KHÔNG tra cứu luật và KHÔNG ghi rác vào Triage Hub.
- * 3. Hướng dẫn công dân đặt câu hỏi đúng phạm vi 5 bộ luật chính thống.
+ * 3. Hướng dẫn công dân đặt câu hỏi đúng phạm vi 6 văn bản luật thuộc 5 lĩnh vực chính thống.
  */
 
 export type UserIntent = 'GREETING' | 'THANKS' | 'BOT_IDENTITY' | 'LEGAL_QUERY';
@@ -68,7 +68,7 @@ export function formatPersonalizedThanks(persona: ConversationPersona): string {
 
 export function formatPersonalizedIdentity(persona: ConversationPersona): string {
   const { assistantPronoun, userPronoun } = persona;
-  return `${assistantPronoun} là **CivicLaw AI** — trợ lý pháp lý giúp ${userPronoun} giải đáp thắc mắc dựa trên 100% căn cứ trích dẫn từ 5 bộ luật cốt lõi của Việt Nam, trả lời tự nhiên và dễ hiểu nhất cho ${userPronoun}.`;
+  return `${assistantPronoun} là **CivicLaw AI** — trợ lý pháp lý giúp ${userPronoun} giải đáp thắc mắc dựa trên 100% căn cứ trích dẫn từ 6 văn bản luật thuộc 5 lĩnh vực cốt lõi của Việt Nam, trả lời tự nhiên và dễ hiểu nhất cho ${userPronoun}.`;
 }
 
 /**

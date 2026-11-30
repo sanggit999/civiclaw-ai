@@ -401,17 +401,17 @@ function LawsBrowserContent() {
 
       {isOffline && (
         <Banner
+          status="warning"
           title="Chế độ ngoại tuyến (Gateway Offline)"
-          message="Không thể kết nối tới API Gateway (:3001). Hệ thống đang hiển thị dữ liệu mẫu tối thiểu."
-          variant="warning"
+          description="Không thể kết nối tới API Gateway (:3001). Hệ thống đang hiển thị dữ liệu mẫu tối thiểu."
         />
       )}
 
       {errorMessage && (
         <Banner
+          status="error"
           title="Lỗi truy vấn kho dữ liệu"
-          message={errorMessage}
-          variant="error"
+          description={errorMessage}
         />
       )}
 

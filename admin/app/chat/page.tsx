@@ -407,7 +407,7 @@ export default function ChatPlaygroundPage() {
         </Card>
 
         {/* ======================================================== */}
-        {/* 2. DẢI CÂU HỎI MẪU QUICK PRESETS (5 BỘ LUẬT)            */}
+        {/* 2. DẢI CÂU HỎI MẪU QUICK PRESETS (5 LĨNH VỰC / 6 LUẬT)  */}
         {/* ======================================================== */}
         <HStack gap={2} vAlign="center" wrap="wrap">
           <Text type="supporting" style={{ fontSize: '11px', fontWeight: 600, color: '#64748B', textTransform: 'uppercase' }}>

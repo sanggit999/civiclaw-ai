@@ -8,7 +8,7 @@ import { AdminShell } from '@/components/AdminShell';
 
 export const metadata: Metadata = {
   title: 'CivicLaw Admin - Cổng Quản Trị Trợ Lý Pháp Lý AI',
-  description: 'Cổng quản trị trung tâm CivicLaw AI - Giám sát Gateway, tra cứu kho luật 4.715 chunks, kiểm soát khoảng trống tri thức.',
+  description: 'Cổng quản trị trung tâm CivicLaw AI - Giám sát Gateway, tra cứu kho 6 văn bản luật chính thống, kiểm soát khoảng trống tri thức.',
 };
 
 export default function RootLayout({
