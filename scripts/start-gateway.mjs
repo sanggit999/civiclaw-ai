@@ -1,12 +1,14 @@
 import 'dotenv/config';
 import { getSupabaseClient } from '../dist/storage/supabase-client.js';
 import { DEFAULT_SEARCH_CONFIG, LegalSearchEngine } from '../dist/search/engine.js';
+import { HybridLegalRetriever } from '../dist/search/hybrid-retriever.js';
+import { SupabaseLegalRepository } from '../dist/storage/supabase-legal-repo.js';
 import {
   GroundedRagPipeline,
-  createRetrieverFromSearchEngine,
   createGapRecorderFromQueue,
 } from '../dist/rag/pipeline.js';
 import { ModelRegistry } from '../dist/rag/model-registry.js';
+import { GeminiEmbeddingProvider } from '../dist/rag/gemini-embedding-provider.js';
 import { RegexCitationVerifier } from '../dist/rag/citation-verifier.js';
 import { ContextualRagPipeline } from '../dist/session/pipeline.js';
 import { CivicLawAgent } from '../dist/agent/civic-law-agent.js';
@@ -65,9 +67,7 @@ async function bootstrap() {
     ? new SupabaseContractVersionStore(supabase)
     : new InMemoryContractVersionStore();
 
-  // 4. Thiết lập RAG Pipeline, Contract Auditor Agent & Contextual Pipeline (tách model theo vai trò)
-  const retriever = createRetrieverFromSearchEngine(searchEngine);
-  const gapRecorder = createGapRecorderFromQueue(searchEngine.getGapQueue());
+  // 4. Thiết lập RAG Pipeline, Hybrid pgvector Retriever & Contract Auditor Agent (tách model theo vai trò)
   const modelRegistry = new ModelRegistry({
     apiKey: process.env.GEMINI_API_KEY,
   });
@@ -76,8 +76,33 @@ async function bootstrap() {
   const auditorLlm = modelRegistry.getProvider('CONTRACT_AUDITOR');
   const roleStates = modelRegistry.getAllCircuitStates();
   const embeddingMeta = modelRegistry.getEmbeddingConfig();
+
+  const legalRepo = supabase ? new SupabaseLegalRepository(supabase) : undefined;
+  const embeddingProvider = process.env.GEMINI_API_KEY
+    ? new GeminiEmbeddingProvider({
+        apiKey: process.env.GEMINI_API_KEY,
+        modelName: embeddingMeta.modelName,
+        dimensions: embeddingMeta.dimensions,
+      })
+    : undefined;
+
+  let embeddedChunkCount = 0;
+  if (supabase) {
+    try {
+      const { count } = await supabase
+        .from('legal_chunks')
+        .select('id', { count: 'exact', head: true })
+        .not('embedding', 'is', null);
+      embeddedChunkCount = count ?? 0;
+    } catch (err) {
+      console.warn('⚠️ Không thể đếm embedded chunks khi khởi động Gateway:', err?.message || err);
+    }
+  }
+
+  const retriever = new HybridLegalRetriever(searchEngine, legalRepo, embeddingProvider);
+  const gapRecorder = createGapRecorderFromQueue(searchEngine.getGapQueue());
   console.log(
-    `🧠 Phân bổ Model theo vai trò: Router=${roleStates.ROUTER_REWRITE.modelName} | Synthesis=${roleStates.RAG_SYNTHESIS.modelName} | Auditor=${roleStates.CONTRACT_AUDITOR.modelName} | Embed=${embeddingMeta.modelName} (${embeddingMeta.dimensions}d)`
+    `🧠 Phân bổ Model theo vai trò: Router=${roleStates.ROUTER_REWRITE.modelName} | Synthesis=${roleStates.RAG_SYNTHESIS.modelName} | Auditor=${roleStates.CONTRACT_AUDITOR.modelName} | Embed=${embeddingMeta.modelName} (${embeddingMeta.dimensions}d, ${embeddedChunkCount}/${chunks.length} vectors)`
   );
   const citationVerifier = new RegexCitationVerifier();
 
@@ -112,6 +137,7 @@ async function bootstrap() {
       synthesisLlmProvider: synthesisLlm,
       searchEngine,
       contractAuditor,
+      versionStore,
     }
   );
 
@@ -135,6 +161,7 @@ async function bootstrap() {
     lifecycleManager,
     versionStore,
     searchEngine,
+    hybridRetriever: retriever,
     healthOptions: {
       llmConfigured: Boolean(process.env.GEMINI_API_KEY),
       getCircuitState: () => modelRegistry.getCircuitState('RAG_SYNTHESIS'),
@@ -143,6 +170,7 @@ async function bootstrap() {
         modelName: embeddingMeta.modelName,
         dimensions: embeddingMeta.dimensions,
       },
+      embeddedChunkCount,
     },
   });
 

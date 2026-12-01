@@ -8,7 +8,11 @@ import {
 } from './intent-router.js';
 import { IInputRouter } from './input-router.js';
 import { ConversationPersona, resolveSessionPersona } from './persona.js';
-import { CivicLawAgent, isContractClauseAuditRequest } from '../agent/civic-law-agent.js';
+import {
+  CivicLawAgent,
+  extractContractCompareInput,
+  isContractClauseAuditRequest,
+} from '../agent/civic-law-agent.js';
 import { formatHonestFallback } from '../agent/domain-landscape.js';
 import { CivicLawAgentResponse } from '../agent/types.js';
 import {
@@ -129,7 +133,11 @@ export class ContextualRagPipeline implements IContextualRagPipeline {
     let isCondensed = false;
     let sessionPersona: ConversationPersona;
 
-    if (this.inputRouter && !isContractClauseAuditRequest(query)) {
+    if (
+      this.inputRouter &&
+      !isContractClauseAuditRequest(query) &&
+      !extractContractCompareInput(query)
+    ) {
       try {
         recentMessages = await this.sessionStore.getRecentMessages(
           effectiveSessionId,

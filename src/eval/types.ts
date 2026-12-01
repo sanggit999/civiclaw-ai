@@ -32,9 +32,11 @@ export interface EvalRunnerOptions {
   topK?: number;
   confidenceThreshold?: number;
   includeLiveRag?: boolean;
+  includeSemantic?: boolean;
   throttleMs?: number;
   liveCaseLimit?: number;
   retrievalCases?: GoldenRetrievalCase[];
+  synonymCases?: GoldenRetrievalCase[];
   contractCases?: GoldenContractCase[];
   thresholds?: Partial<EvalThresholds>;
 }
@@ -98,6 +100,12 @@ export interface EvalReport {
     precision: number;
     recall: number;
     cases: ContractCaseResult[];
+  };
+  semanticRetrieval?: {
+    totalInScope: number;
+    recallAtK: number;
+    mrr: number;
+    cases: RetrievalCaseResult[];
   };
   liveRag?: {
     total: number;

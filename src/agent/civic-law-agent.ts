@@ -19,6 +19,8 @@ import {
 import { ContractAuditorAgent } from '../contract/contract-auditor-agent.js';
 import { ClauseSegmenter } from '../contract/clause-segmenter.js';
 import { ContractAuditReport, RiskLevel } from '../contract/types.js';
+import { VersionDiffEngine } from '../contract/version-diff-engine.js';
+import { IContractVersionStore } from '../contract/version-types.js';
 import { RegexCitationVerifier } from '../rag/citation-verifier.js';
 import { GroundedCitation, ILlmProvider, IRagPipeline, RagQueryResponse } from '../rag/types.js';
 import { LegalSearchEngine } from '../search/engine.js';
@@ -195,12 +197,44 @@ export function decomposeMultiIntentQuery(
   return uniqueParts.length >= DEFAULT_MAX_SUB_QUERIES ? uniqueParts.slice(0, maxSubQueries) : [];
 }
 
+export function extractContractCompareInput(
+  rawText: string
+): { documentId: string; v1?: number; v2?: number } | null {
+  const trimmed = (rawText || '').trim();
+  if (!trimmed) return null;
+  const folded = removeVietnameseDiacritics(trimmed).toLowerCase();
+  const hasCompareIntent =
+    /(?:so\s+sanh|doi\s+chieu|khac\s+biet|diff|bien\s+thien)/i.test(folded) &&
+    /(?:hop\s+dong|phien\s+ban|ban\s+v?\d|version)/i.test(folded);
+  if (!hasCompareIntent) return null;
+
+  const uuidMatch = trimmed.match(
+    /\b([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b/i
+  );
+  const docIdMatch =
+    uuidMatch ||
+    trimmed.match(/\b(doc[-_][a-z0-9_-]+)\b/i) ||
+    trimmed.match(/(?:m[aã]|id|h[oồ]\s+s[oơ])\s*[:#]?\s*([a-z0-9_-]{6,})/i);
+  if (!docIdMatch?.[1]) return null;
+
+  const versionMatches = Array.from(
+    folded.matchAll(/\b(?:v|ban|phien\s+ban|version)\s*([1-9]\d*)\b/gi)
+  ).map((m) => Number(m[1]));
+
+  return {
+    documentId: docIdMatch[1],
+    v1: versionMatches.length >= 2 ? versionMatches[0] : undefined,
+    v2: versionMatches.length >= 2 ? versionMatches[1] : undefined,
+  };
+}
+
 export interface CivicLawAgentDependencies {
   ragPipeline?: IRagPipeline;
   llmProvider?: ILlmProvider;
   synthesisLlmProvider?: ILlmProvider;
   searchEngine?: LegalSearchEngine;
   contractAuditor?: ContractAuditorAgent;
+  versionStore?: IContractVersionStore;
 }
 
 /**
@@ -221,6 +255,7 @@ export class CivicLawAgent {
   private synthesisLlmProvider?: ILlmProvider;
   private searchEngine?: LegalSearchEngine;
   private contractAuditor?: ContractAuditorAgent;
+  private versionStore?: IContractVersionStore;
   private citationVerifier = new RegexCitationVerifier();
   private tools: Map<string, AgentTool> = new Map();
 
@@ -237,6 +272,7 @@ export class CivicLawAgent {
     this.synthesisLlmProvider = dependencies?.synthesisLlmProvider;
     this.searchEngine = dependencies?.searchEngine;
     this.contractAuditor = dependencies?.contractAuditor;
+    this.versionStore = dependencies?.versionStore;
 
     this.registerBuiltInTools();
   }
@@ -459,6 +495,116 @@ export class CivicLawAgent {
         return response;
       },
     });
+
+    // 6. Tool So sánh Phiên bản Hợp đồng (VersionDiff Agentic Tool)
+    this.tools.set('compare_contract_versions', {
+      name: 'compare_contract_versions',
+      description: 'So sánh biến thiên rủi ro pháp lý giữa 2 phiên bản của cùng một hồ sơ hợp đồng.',
+      execute: async (input: { documentId: string; v1?: number; v2?: number }) => {
+        if (!this.versionStore) {
+          return {
+            answer:
+              'Hệ thống chưa kết nối kho lưu trữ phiên bản hợp đồng (`versionStore`), chưa thể so sánh các phiên bản.',
+            isGrounded: false,
+            confidenceScore: 0,
+            citations: [],
+            verifiedSources: [],
+            fallbackTriggered: true,
+            metadata: { agentMode: 'COMPARE_CONTRACT_VERSIONS' },
+          } satisfies CivicLawAgentResponse;
+        }
+
+        const doc = await this.versionStore.getDocument(input.documentId);
+        if (!doc) {
+          return {
+            answer: `Không tìm thấy hồ sơ hợp đồng mang mã "${input.documentId}". Vui lòng kiểm tra lại mã hồ sơ.`,
+            isGrounded: false,
+            confidenceScore: 0,
+            citations: [],
+            verifiedSources: [],
+            fallbackTriggered: true,
+            metadata: { agentMode: 'COMPARE_CONTRACT_VERSIONS', documentId: input.documentId },
+          } satisfies CivicLawAgentResponse;
+        }
+
+        const versions = (await this.versionStore.listVersions(input.documentId)).sort(
+          (a, b) => a.versionNumber - b.versionNumber
+        );
+        if (versions.length < 2) {
+          return {
+            answer: `Hồ sơ "${doc.title}" hiện mới có ${versions.length} phiên bản, cần ít nhất 2 phiên bản để so sánh biến thiên rủi ro.`,
+            isGrounded: false,
+            confidenceScore: 0.5,
+            citations: [],
+            verifiedSources: [],
+            fallbackTriggered: true,
+            metadata: { agentMode: 'COMPARE_CONTRACT_VERSIONS', documentId: doc.id },
+          } satisfies CivicLawAgentResponse;
+        }
+
+        const prev =
+          input.v1 !== undefined
+            ? versions.find((v) => v.versionNumber === input.v1)
+            : versions[versions.length - 2];
+        const curr =
+          input.v2 !== undefined
+            ? versions.find((v) => v.versionNumber === input.v2)
+            : versions[versions.length - 1];
+
+        if (!prev || !curr) {
+          return {
+            answer: `Không tìm thấy phiên bản được yêu cầu để so sánh trong hồ sơ "${doc.title}".`,
+            isGrounded: false,
+            confidenceScore: 0,
+            citations: [],
+            verifiedSources: [],
+            fallbackTriggered: true,
+            metadata: { agentMode: 'COMPARE_CONTRACT_VERSIONS', documentId: doc.id },
+          } satisfies CivicLawAgentResponse;
+        }
+
+        const comparison = VersionDiffEngine.compareVersions(prev, curr);
+        const seenRefs = new Set<string>();
+        const citations: GroundedCitation[] = [];
+        for (const f of [...comparison.resolvedViolations, ...comparison.newViolations]) {
+          for (const ref of f.statutoryViolations) {
+            if (!ref || seenRefs.has(ref)) continue;
+            seenRefs.add(ref);
+            citations.push({ fullReference: ref, article: '', docNumber: '', isVerified: true });
+          }
+        }
+
+        const lines: string[] = [
+          `### 📊 So Sánh Phiên Bản Hợp Đồng: ${doc.title}`,
+          comparison.summary,
+          '',
+          `- ✅ **Rủi ro đã khắc phục (${comparison.resolvedViolations.length}):** ${
+            comparison.resolvedViolations.length > 0
+              ? comparison.resolvedViolations.map((r) => r.clauseTitle).join(', ')
+              : 'Không có'
+          }`,
+          `- ⚠️ **Rủi ro mới phát sinh (${comparison.newViolations.length}):** ${
+            comparison.newViolations.length > 0
+              ? comparison.newViolations.map((r) => `${r.clauseTitle} (${r.riskLevel})`).join(', ')
+              : 'Không có'
+          }`,
+        ];
+
+        return {
+          answer: lines.join('\n'),
+          isGrounded: true,
+          confidenceScore: 0.96,
+          citations,
+          verifiedSources: [],
+          fallbackTriggered: false,
+          metadata: {
+            agentMode: 'COMPARE_CONTRACT_VERSIONS',
+            documentId: doc.id,
+            comparison,
+          },
+        } satisfies CivicLawAgentResponse;
+      },
+    });
   }
 
   /**
@@ -499,7 +645,19 @@ TRUY VẤN THUẬT NGỮ PHÁP LUẬT:`;
     const trimmed = (query || '').trim();
     const auditCandidate = (rawUserQuery || trimmed).trim();
 
-    // 0. Kiểm tra Yêu cầu rà soát điều khoản hợp đồng ngay trong Chat
+    // 0a. Kiểm tra Yêu cầu so sánh phiên bản hợp đồng theo documentId
+    const compareReq = extractContractCompareInput(auditCandidate);
+    if (compareReq) {
+      return {
+        thought: `Phát hiện yêu cầu so sánh biến thiên phiên bản hợp đồng (mã: ${compareReq.documentId}). Kích hoạt công cụ compare_contract_versions.`,
+        action: 'compare_contract_versions',
+        actionInput: compareReq,
+        confidence: 0.97,
+        isExploratory: false,
+      };
+    }
+
+    // 0b. Kiểm tra Yêu cầu rà soát điều khoản hợp đồng ngay trong Chat
     if (isContractClauseAuditRequest(auditCandidate)) {
       return {
         thought:

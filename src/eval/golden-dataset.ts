@@ -108,6 +108,40 @@ export const DEFAULT_GOLDEN_RETRIEVAL_CASES: GoldenRetrievalCase[] = [
 ];
 
 /**
+ * Bộ câu hỏi diễn đạt đồng nghĩa đời thường để đánh giá nhánh Semantic Hybrid (Spec 024)
+ */
+export const DEFAULT_GOLDEN_SYNONYM_CASES: GoldenRetrievalCase[] = [
+  {
+    id: 'sem-labor-quit-without-notice',
+    query: 'người làm tự ý nghỉ việc ngang không báo sếp trước',
+    domain: 'LABOR',
+    expectedDocNumbers: ['45/2019/QH14'],
+    expectedArticleHints: ['Điều 35', 'Điều 39'],
+  },
+  {
+    id: 'sem-housing-landlord-evict',
+    query: 'chủ nhà trọ lấy lại phòng đột ngột không báo trước',
+    domain: 'HOUSING',
+    expectedDocNumbers: ['27/2023/QH15'],
+    expectedArticleHints: ['Điều 172'],
+  },
+  {
+    id: 'sem-civil-high-interest',
+    query: 'cho vay nặng lãi vượt mức tối đa pháp luật cho phép',
+    domain: 'CIVIL',
+    expectedDocNumbers: ['91/2015/QH13'],
+    expectedArticleHints: ['Điều 468'],
+  },
+  {
+    id: 'sem-traffic-ignore-light',
+    query: 'chạy xe gắn máy vượt đèn giao thông màu đỏ',
+    domain: 'TRAFFIC',
+    expectedDocNumbers: ['168/2024/NĐ-CP'],
+    expectedArticleHints: ['Điều 7'],
+  },
+];
+
+/**
  * Bộ điều khoản hợp đồng chuẩn (Golden Contract Audit Dataset) gồm cả điều khoản bẫy & an toàn
  */
 export const DEFAULT_GOLDEN_CONTRACT_CASES: GoldenContractCase[] = [

@@ -9,6 +9,7 @@ import { IContextualRagPipeline } from '../session/pipeline.js';
 import { ContractLifecycleManager } from '../contract/contract-lifecycle-manager.js';
 import { IContractVersionStore } from '../contract/version-types.js';
 import { LegalSearchEngine } from '../search/engine.js';
+import { HybridLegalRetriever } from '../search/hybrid-retriever.js';
 import { GatewayConfig } from './types.js';
 
 export interface GatewayDependencies {
@@ -18,6 +19,7 @@ export interface GatewayDependencies {
   lifecycleManager?: ContractLifecycleManager;
   versionStore?: IContractVersionStore;
   searchEngine?: LegalSearchEngine;
+  hybridRetriever?: HybridLegalRetriever;
   healthOptions?: HealthControllerOptions;
 }
 
@@ -49,11 +51,19 @@ export function createApiGateway(deps?: GatewayDependencies): ApiGatewayServer {
     const contractController = new ContractController(deps.lifecycleManager, deps.versionStore);
     router.register('POST', '/api/v1/contracts/audit', (req, res) => contractController.handleAudit(req, res));
     router.register('GET', '/api/v1/contracts/versions', (req, res) => contractController.handleListVersions(req, res));
+    router.register('GET', '/api/v1/contracts/compare', (req, res) =>
+      contractController.handleCompareVersions(req, res)
+    );
   }
 
   // 4. Search & Domains Controller (nếu có search engine)
   if (deps?.searchEngine) {
-    const searchController = new SearchController(deps.searchEngine, deps?.supabaseClient);
+    const searchController = new SearchController(
+      deps.searchEngine,
+      deps?.supabaseClient,
+      undefined,
+      deps?.hybridRetriever
+    );
     router.register('POST', '/api/v1/search', (req, res) => searchController.handleSearch(req, res));
     router.register('GET', '/api/v1/domains', (req, res) => searchController.handleListDomains(req, res));
     router.register('POST', '/api/v1/search/reload-config', (req, res) =>

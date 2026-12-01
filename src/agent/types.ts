@@ -14,6 +14,7 @@ export type AgentToolName =
   | 'domain_landscape'
   | 'search_legal_code'
   | 'audit_contract_clause'
+  | 'compare_contract_versions'
   | 'honest_fallback'
   | 'direct_clarification';
 

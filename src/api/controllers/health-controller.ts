@@ -12,6 +12,7 @@ export interface HealthControllerOptions {
   getRoleCircuitStates?: () => Partial<Record<LlmRole, LlmCircuitStatus>>;
   embeddingModel?: Pick<EmbeddingModelConfig, 'modelName' | 'dimensions'>;
   chunkCount?: number;
+  embeddedChunkCount?: number;
 }
 
 /**
@@ -83,6 +84,9 @@ export class HealthController {
         connected: dbStatus === 'healthy' || dbStatus === 'connected',
         status: dbStatus,
         ...(this.options?.chunkCount !== undefined ? { chunkCount: this.options.chunkCount } : {}),
+        ...(this.options?.embeddedChunkCount !== undefined
+          ? { embeddedChunkCount: this.options.embeddedChunkCount }
+          : {}),
       },
       llm: {
         configured,

@@ -1,8 +1,12 @@
 import { ContractAuditorAgent } from '../contract/contract-auditor-agent.js';
 import { RiskLevel } from '../contract/types.js';
-import { IRagPipeline } from '../rag/types.js';
+import { ILegalRetriever, IRagPipeline } from '../rag/types.js';
 import { LegalSearchEngine } from '../search/engine.js';
-import { DEFAULT_GOLDEN_CONTRACT_CASES, DEFAULT_GOLDEN_RETRIEVAL_CASES } from './golden-dataset.js';
+import {
+  DEFAULT_GOLDEN_CONTRACT_CASES,
+  DEFAULT_GOLDEN_RETRIEVAL_CASES,
+  DEFAULT_GOLDEN_SYNONYM_CASES,
+} from './golden-dataset.js';
 import {
   ContractCaseResult,
   DEFAULT_EVAL_OPTIONS,
@@ -39,6 +43,7 @@ function sleep(ms: number): Promise<void> {
 
 export interface EvalRunnerDependencies {
   searchEngine: LegalSearchEngine;
+  hybridRetriever?: ILegalRetriever;
   contractAuditor?: ContractAuditorAgent;
   ragPipeline?: IRagPipeline;
 }
@@ -48,11 +53,13 @@ export interface EvalRunnerDependencies {
  */
 export class EvalRunner {
   private searchEngine: LegalSearchEngine;
+  private hybridRetriever?: ILegalRetriever;
   private contractAuditor: ContractAuditorAgent;
   private ragPipeline?: IRagPipeline;
 
   constructor(deps: EvalRunnerDependencies) {
     this.searchEngine = deps.searchEngine;
+    this.hybridRetriever = deps.hybridRetriever;
     this.contractAuditor = deps.contractAuditor || new ContractAuditorAgent();
     this.ragPipeline = deps.ragPipeline;
   }
@@ -185,7 +192,65 @@ export class EvalRunner {
     const exactAccuracy =
       contractCases.length > 0 ? Number((exactMatches / contractCases.length).toFixed(4)) : 1;
 
-    // 3. Tùy chọn đánh giá Live RAG có throttle chống nghẽn RPM Free Tier
+    // 3. Tùy chọn đánh giá nhánh Semantic Hybrid (Synonymous Queries)
+    let semanticSummary: EvalReport['semanticRetrieval'];
+    if (options?.includeSemantic && this.hybridRetriever) {
+      const semCases = options.synonymCases ?? DEFAULT_GOLDEN_SYNONYM_CASES;
+      const semResults: RetrievalCaseResult[] = [];
+      let semHits = 0;
+      let semMrrSum = 0;
+
+      for (const sc of semCases) {
+        const searchOut = await this.hybridRetriever.search(sc.query, {
+          domain: sc.domain,
+          limit: topK,
+        });
+        const topScore = searchOut.topScore ?? searchOut.results[0]?.score ?? 0;
+        const topReference = searchOut.results[0]?.chunk.fullReference;
+
+        let matchedRank: number | null = null;
+        for (let idx = 0; idx < searchOut.results.length; idx++) {
+          const chunk = searchOut.results[idx].chunk;
+          const docOk =
+            !sc.expectedDocNumbers ||
+            sc.expectedDocNumbers.length === 0 ||
+            sc.expectedDocNumbers.includes(chunk.docNumber);
+          const artOk =
+            !sc.expectedArticleHints ||
+            sc.expectedArticleHints.length === 0 ||
+            sc.expectedArticleHints.some((hint) =>
+              matchesArticleHint(chunk.article, chunk.fullReference, hint)
+            );
+          if (docOk && artOk) {
+            matchedRank = idx + 1;
+            break;
+          }
+        }
+
+        const passed = matchedRank !== null && topScore >= confidenceThreshold;
+        if (matchedRank !== null) {
+          semHits++;
+          semMrrSum += 1 / matchedRank;
+        }
+        semResults.push({
+          id: sc.id,
+          query: sc.query,
+          passed,
+          matchedRank,
+          topScore,
+          topReference,
+        });
+      }
+
+      semanticSummary = {
+        totalInScope: semCases.length,
+        recallAtK: semCases.length > 0 ? Number((semHits / semCases.length).toFixed(4)) : 1,
+        mrr: semCases.length > 0 ? Number((semMrrSum / semCases.length).toFixed(4)) : 1,
+        cases: semResults,
+      };
+    }
+
+    // 4. Tùy chọn đánh giá Live RAG có throttle chống nghẽn RPM Free Tier
     let liveRagSummary: EvalReport['liveRag'];
     if (includeLiveRag && this.ragPipeline) {
       const liveCases = retrievalCases.slice(0, liveCaseLimit);
@@ -269,6 +334,7 @@ export class EvalRunner {
         recall,
         cases: contractResults,
       },
+      semanticRetrieval: semanticSummary,
       liveRag: liveRagSummary,
       passedThresholds: thresholdFailures.length === 0,
       thresholdFailures,

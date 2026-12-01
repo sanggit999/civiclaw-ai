@@ -22,6 +22,7 @@ export interface GatewayHealthResponse {
   database: {
     connected: boolean;
     chunkCount: number;
+    embeddedChunkCount?: number;
     error?: string;
   };
   llm: {
@@ -100,6 +101,7 @@ export interface LegalSearchResponse {
   results: LegalSearchResultItem[];
   isOfflineFallback?: boolean;
   errorMessage?: string;
+  retrievalMode?: 'hybrid_pgvector' | 'lexical_fallback';
 }
 
 export interface UnresolvedQueryItem {
@@ -183,6 +185,29 @@ export interface ContractVersionSummary {
   createdAt: string;
   safetyScore?: number;
   riskTier?: string;
+}
+
+export interface ContractVersionComparisonResult {
+  documentId: string;
+  documentTitle?: string;
+  previousVersion: number;
+  currentVersion: number;
+  status: 'IMPROVED' | 'REGRESSED' | 'UNCHANGED';
+  scoreDelta: number;
+  summary: string;
+  resolvedViolations: Array<{
+    clauseTitle: string;
+    riskLevel: string;
+    reason: string;
+    statutoryViolations: string[];
+  }>;
+  newViolations: Array<{
+    clauseTitle: string;
+    riskLevel: string;
+    reason: string;
+    statutoryViolations: string[];
+  }>;
+  errorMessage?: string;
 }
 
 export interface ContractAuditReport {
@@ -361,6 +386,9 @@ export async function fetchGatewayHealth(): Promise<GatewayHealthResponse> {
       database: {
         connected: Boolean(dbConnected),
         chunkCount: raw?.database?.chunkCount ?? 4715,
+        ...(typeof raw?.database?.embeddedChunkCount === 'number'
+          ? { embeddedChunkCount: raw.database.embeddedChunkCount }
+          : {}),
         error: raw?.database?.error,
       },
       llm: {
@@ -525,6 +553,7 @@ export async function searchLaws(
       page: searchData?.page ?? page,
       limit: searchData?.limit ?? limit,
       searchMode: searchData?.searchMode,
+      retrievalMode: searchData?.retrievalMode,
       results,
     };
   } catch (err: unknown) {
@@ -992,6 +1021,58 @@ export async function fetchContractVersions(documentId: string): Promise<Contrac
     }));
   } catch {
     return [];
+  }
+}
+
+/**
+ * So sánh khác biệt rủi ro pháp lý giữa 2 phiên bản hợp đồng (/api/v1/contracts/compare)
+ */
+export async function compareContractVersions(
+  documentId: string,
+  v1?: number,
+  v2?: number
+): Promise<ContractVersionComparisonResult> {
+  try {
+    const params: Record<string, string> = { documentId };
+    if (v1 !== undefined) params.v1 = String(v1);
+    if (v2 !== undefined) params.v2 = String(v2);
+
+    const raw = await httpClient.get<Record<string, any>>(
+      buildGatewayEndpoint('/contracts/compare'),
+      { params }
+    );
+    const data = raw?.data || raw;
+    const comp = data?.comparison || {};
+
+    return {
+      documentId: data?.documentId || documentId,
+      documentTitle: data?.documentTitle,
+      previousVersion: Number(comp.previousVersion ?? data?.previousVersion ?? 1),
+      currentVersion: Number(comp.currentVersion ?? data?.currentVersion ?? 2),
+      status: comp.status || 'UNCHANGED',
+      scoreDelta: Number(comp.scoreDelta ?? 0),
+      summary: comp.summary || '',
+      resolvedViolations: Array.isArray(comp.resolvedViolations) ? comp.resolvedViolations : [],
+      newViolations: Array.isArray(comp.newViolations) ? comp.newViolations : [],
+    };
+  } catch (err) {
+    let detailMessage =
+      err instanceof Error ? err.message : 'Không thể so sánh phiên bản hợp đồng.';
+    if (err instanceof HttpError && err.data && typeof err.data === 'object') {
+      const errBody = err.data as Record<string, any>;
+      detailMessage = errBody?.error?.message || errBody?.message || detailMessage;
+    }
+    return {
+      documentId,
+      previousVersion: v1 ?? 1,
+      currentVersion: v2 ?? 2,
+      status: 'UNCHANGED',
+      scoreDelta: 0,
+      summary: '',
+      resolvedViolations: [],
+      newViolations: [],
+      errorMessage: detailMessage,
+    };
   }
 }
 

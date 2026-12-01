@@ -2,7 +2,13 @@ import { timingSafeEqual } from 'node:crypto';
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { loadSearchSettingsFromSupabase, SupabaseFromLike } from '../../search/config-loader.js';
-import { LegalSearchEngine } from '../../search/engine.js';
+import {
+  LegalSearchEngine,
+  MAX_SEARCH_LIMIT,
+  SEARCH_MESSAGES,
+  toSafePositiveInt,
+} from '../../search/engine.js';
+import { HybridLegalRetriever } from '../../search/hybrid-retriever.js';
 import { SearchMode } from '../../search/types.js';
 import { SupabaseLegalRepository } from '../../storage/supabase-legal-repo.js';
 import { parseJsonBody, sendError, sendJson } from '../types.js';
@@ -14,6 +20,7 @@ export interface SearchRequestBody {
   limit?: number;
   page?: number;
   mode?: SearchMode;
+  useSemantic?: boolean;
 }
 
 function isTokenEqual(provided: string | string[] | undefined, expected: string): boolean {
@@ -31,14 +38,17 @@ export class SearchController {
   private legalRepo?: SupabaseLegalRepository;
   private configLoaderClient?: SupabaseFromLike;
   private adminSecret?: string;
+  private hybridRetriever?: HybridLegalRetriever;
 
   constructor(
     private searchEngine: LegalSearchEngine,
     supabaseClient?: SupabaseClient | SupabaseFromLike,
-    adminSecret?: string
+    adminSecret?: string,
+    hybridRetriever?: HybridLegalRetriever
   ) {
     this.configLoaderClient = supabaseClient;
     this.adminSecret = adminSecret ?? process.env.GATEWAY_ADMIN_SECRET;
+    this.hybridRetriever = hybridRetriever;
     if (supabaseClient && typeof (supabaseClient as SupabaseClient).rpc === 'function') {
       this.legalRepo = new SupabaseLegalRepository(supabaseClient as SupabaseClient);
     }
@@ -81,6 +91,75 @@ export class SearchController {
     }
 
     try {
+      const shouldUseHybrid =
+        Boolean(this.hybridRetriever) &&
+        Boolean(queryText) &&
+        !body.docNumber &&
+        (mode === 'citizen' || body.useSemantic === true);
+
+      if (shouldUseHybrid && this.hybridRetriever) {
+        const cfg = this.searchEngine.getConfig();
+        const limit = toSafePositiveInt(body.limit, cfg.defaultLimit, MAX_SEARCH_LIMIT);
+        const page = toSafePositiveInt(body.page, 1);
+        const fetchLimit = Math.min(MAX_SEARCH_LIMIT, page * limit);
+        const threshold = cfg.defaultConfidenceThreshold;
+
+        const hybridOut = await this.hybridRetriever.search(queryText, {
+          domain: body.domain,
+          limit: fetchLimit,
+        });
+
+        if (hybridOut.queryTooShort) {
+          sendJson(res, 200, {
+            success: true,
+            data: {
+              isFound: false,
+              topScore: 0,
+              results: [],
+              totalMatches: 0,
+              page,
+              limit,
+              searchMode: 'search',
+              retrievalMode: hybridOut.retrievalMode,
+              message: SEARCH_MESSAGES.QUERY_TOO_SHORT,
+              loggedToKnowledgeGap: false,
+            },
+          });
+          return;
+        }
+
+        const isFound =
+          mode === 'admin'
+            ? hybridOut.results.length > 0
+            : hybridOut.topScore >= threshold && hybridOut.results.length > 0;
+        let loggedToKnowledgeGap = false;
+        if (!isFound && mode === 'citizen') {
+          this.searchEngine.getGapQueue().logQuery(queryText);
+          loggedToKnowledgeGap = true;
+        }
+
+        const offset = (page - 1) * limit;
+        const visibleResults =
+          isFound || mode === 'admin' ? hybridOut.results.slice(offset, offset + limit) : [];
+
+        sendJson(res, 200, {
+          success: true,
+          data: {
+            isFound,
+            topScore: hybridOut.topScore,
+            results: visibleResults,
+            totalMatches: isFound || mode === 'admin' ? hybridOut.results.length : 0,
+            page,
+            limit,
+            searchMode: 'search',
+            retrievalMode: hybridOut.retrievalMode,
+            message: isFound ? SEARCH_MESSAGES.SUCCESS : SEARCH_MESSAGES.NOT_FOUND_FALLBACK,
+            loggedToKnowledgeGap,
+          },
+        });
+        return;
+      }
+
       const result = this.searchEngine.search({
         text: queryText,
         domain: body.domain,

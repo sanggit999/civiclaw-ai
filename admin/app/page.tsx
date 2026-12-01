@@ -112,6 +112,12 @@ export default function DashboardPage() {
       purpose: 'Truy vấn lịch sử và phiên bản kiểm toán hợp đồng của công dân',
       status: 'Ready',
     },
+    {
+      method: 'GET',
+      path: '/api/v1/contracts/compare',
+      purpose: 'So sánh biến thiên rủi ro giữa 2 phiên bản hợp đồng (Version Diff)',
+      status: 'Agentic',
+    },
   ];
 
   const columns = [
@@ -364,11 +370,24 @@ export default function DashboardPage() {
             value={totalChunksCount}
             unit="chunks"
             subtitle="6 Văn bản: NĐ 168/2024, Luật 36/2024, BLLĐ 2019, BHXH 2024, Nhà ở 2023, BLDS 2015"
-            badgeLabel="pgvector 768d"
+            badgeLabel={
+              typeof health?.database?.embeddedChunkCount === 'number'
+                ? `pgvector 768d (${health.database.embeddedChunkCount.toLocaleString('vi-VN')})`
+                : 'pgvector 768d'
+            }
             badgeVariant="teal"
-            progress={100}
+            progress={
+              typeof health?.database?.embeddedChunkCount === 'number' && totalChunksCount > 0
+                ? Math.round((health.database.embeddedChunkCount / totalChunksCount) * 100)
+                : 100
+            }
             progressVariant="success"
-            trendLabel="Đã Đồng Bộ"
+            trendLabel={
+              typeof health?.database?.embeddedChunkCount === 'number' &&
+              health.database.embeddedChunkCount >= totalChunksCount
+                ? '100% Vector'
+                : 'Đã Đồng Bộ'
+            }
             trendPositive={true}
           />
         </StackItem>

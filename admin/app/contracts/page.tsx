@@ -19,8 +19,10 @@ import { PageContainer } from '@/components/PageContainer';
 import {
   auditContractDirect,
   fetchContractVersions,
+  compareContractVersions,
   ContractAuditReport,
   ContractVersionSummary,
+  ContractVersionComparisonResult,
 } from '@/lib/api-client';
 
 const SAMPLE_CONTRACTS = {
@@ -97,8 +99,20 @@ export default function ContractPlaygroundPage() {
   const [documentId, setDocumentId] = useState<string | undefined>(undefined);
   const [report, setReport] = useState<ContractAuditReport | null>(null);
   const [versions, setVersions] = useState<ContractVersionSummary[]>([]);
+  const [compareV1, setCompareV1] = useState<number>(1);
+  const [compareV2, setCompareV2] = useState<number>(2);
+  const [diffResult, setDiffResult] = useState<ContractVersionComparisonResult | null>(null);
+  const [loadingDiff, setLoadingDiff] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadingVersions, setLoadingVersions] = useState(false);
+
+  const syncCompareSelection = (list: ContractVersionSummary[]) => {
+    if (list.length >= 2) {
+      const sorted = [...list].sort((a, b) => a.versionNumber - b.versionNumber);
+      setCompareV1(sorted[sorted.length - 2].versionNumber);
+      setCompareV2(sorted[sorted.length - 1].versionNumber);
+    }
+  };
 
   const handleSelectSample = (sampleKey: 'rental' | 'labor' | 'loan') => {
     const sample = SAMPLE_CONTRACTS[sampleKey];
@@ -107,12 +121,14 @@ export default function ContractPlaygroundPage() {
     setContractType(sample.type);
     setDocumentId(undefined);
     setVersions([]);
+    setDiffResult(null);
     setReport(null);
   };
 
   const handleRunAudit = async (asNewVersion: boolean = false) => {
     if (!contractText.trim()) return;
     setLoading(true);
+    setDiffResult(null);
     try {
       const targetDocId = asNewVersion ? documentId : undefined;
       const res = await auditContractDirect(contractText, contractType, {
@@ -124,6 +140,7 @@ export default function ContractPlaygroundPage() {
         setLoadingVersions(true);
         const versionList = await fetchContractVersions(res.documentId);
         setVersions(versionList);
+        syncCompareSelection(versionList);
         setLoadingVersions(false);
       }
     } finally {
@@ -138,8 +155,20 @@ export default function ContractPlaygroundPage() {
     try {
       const versionList = await fetchContractVersions(documentId);
       setVersions(versionList);
+      syncCompareSelection(versionList);
     } finally {
       setLoadingVersions(false);
+    }
+  };
+
+  const handleCompareVersions = async () => {
+    if (!documentId || versions.length < 2) return;
+    setLoadingDiff(true);
+    try {
+      const res = await compareContractVersions(documentId, compareV1, compareV2);
+      setDiffResult(res);
+    } finally {
+      setLoadingDiff(false);
     }
   };
 
@@ -586,6 +615,147 @@ export default function ContractPlaygroundPage() {
                         </Text>
                       </HStack>
                     ))}
+
+                    {versions.length >= 2 && (
+                      <>
+                        <Divider style={{ borderColor: 'rgba(255, 255, 255, 0.08)', marginTop: '8px' }} />
+                        <HStack gap={2} vAlign="center" wrap="wrap">
+                          <Text type="supporting" style={{ fontSize: '12.5px', color: '#94A3B8' }}>
+                            So sánh Version:
+                          </Text>
+                          <select
+                            aria-label="Phiên bản gốc"
+                            value={compareV1}
+                            onChange={(e) => setCompareV1(Number(e.target.value))}
+                            style={{
+                              backgroundColor: '#090D16',
+                              color: '#F8FAFC',
+                              border: '1px solid rgba(255,255,255,0.16)',
+                              borderRadius: '6px',
+                              padding: '4px 8px',
+                              fontSize: '12.5px',
+                            }}
+                          >
+                            {versions.map((v) => (
+                              <option key={`v1-${v.versionNumber}`} value={v.versionNumber}>
+                                v{v.versionNumber} ({v.safetyScore ?? '-'}đ)
+                              </option>
+                            ))}
+                          </select>
+                          <Text type="supporting" style={{ fontSize: '12.5px', color: '#64748B' }}>
+                            →
+                          </Text>
+                          <select
+                            aria-label="Phiên bản mới"
+                            value={compareV2}
+                            onChange={(e) => setCompareV2(Number(e.target.value))}
+                            style={{
+                              backgroundColor: '#090D16',
+                              color: '#F8FAFC',
+                              border: '1px solid rgba(255,255,255,0.16)',
+                              borderRadius: '6px',
+                              padding: '4px 8px',
+                              fontSize: '12.5px',
+                            }}
+                          >
+                            {versions.map((v) => (
+                              <option key={`v2-${v.versionNumber}`} value={v.versionNumber}>
+                                v{v.versionNumber} ({v.safetyScore ?? '-'}đ)
+                              </option>
+                            ))}
+                          </select>
+                          <Button
+                            label={loadingDiff ? 'Đang đối chiếu...' : 'So Sánh Phiên Bản (Diff)'}
+                            variant="primary"
+                            size="sm"
+                            onClick={handleCompareVersions}
+                          />
+                        </HStack>
+
+                        {diffResult && (
+                          <Card
+                            padding={3}
+                            style={{
+                              backgroundColor: '#090D16',
+                              border: '1px solid rgba(56, 189, 248, 0.25)',
+                              borderRadius: '8px',
+                              marginTop: '6px',
+                            }}
+                          >
+                            {diffResult.errorMessage ? (
+                              <Text type="body" style={{ fontSize: '13px', color: '#F59E0B' }}>
+                                {diffResult.errorMessage}
+                              </Text>
+                            ) : (
+                              <VStack gap={2}>
+                                <HStack gap={2} vAlign="center" wrap="wrap">
+                                  <Badge
+                                    label={
+                                      diffResult.status === 'IMPROVED'
+                                        ? 'CẢI THIỆN'
+                                        : diffResult.status === 'REGRESSED'
+                                          ? 'THỤT LÙI'
+                                          : 'KHÔNG ĐỔI'
+                                    }
+                                    variant={
+                                      diffResult.status === 'IMPROVED'
+                                        ? 'success'
+                                        : diffResult.status === 'REGRESSED'
+                                          ? 'warning'
+                                          : 'blue'
+                                    }
+                                  />
+                                  <Badge
+                                    label={`Biến thiên: ${diffResult.scoreDelta >= 0 ? '+' : ''}${diffResult.scoreDelta} điểm`}
+                                    variant="teal"
+                                  />
+                                  <Text type="supporting" style={{ fontSize: '12px', color: '#94A3B8' }}>
+                                    v{diffResult.previousVersion} → v{diffResult.currentVersion}
+                                  </Text>
+                                </HStack>
+                                <Text type="body" style={{ fontSize: '13px', color: '#E2E8F0', lineHeight: 1.5 }}>
+                                  {diffResult.summary}
+                                </Text>
+                                <HStack gap={4} wrap="wrap">
+                                  <VStack gap={1}>
+                                    <Text type="supporting" style={{ fontSize: '11.5px', fontWeight: 600, color: '#10B981' }}>
+                                      ĐÃ KHẮC PHỤC ({diffResult.resolvedViolations.length})
+                                    </Text>
+                                    {diffResult.resolvedViolations.length === 0 ? (
+                                      <Text type="supporting" style={{ fontSize: '12px', color: '#64748B' }}>
+                                        Không có
+                                      </Text>
+                                    ) : (
+                                      diffResult.resolvedViolations.map((rv, idx) => (
+                                        <Text key={idx} type="body" style={{ fontSize: '12.5px', color: '#A7F3D0' }}>
+                                          • {rv.clauseTitle}
+                                        </Text>
+                                      ))
+                                    )}
+                                  </VStack>
+                                  <VStack gap={1}>
+                                    <Text type="supporting" style={{ fontSize: '11.5px', fontWeight: 600, color: '#F59E0B' }}>
+                                      MỚI PHÁT SINH ({diffResult.newViolations.length})
+                                    </Text>
+                                    {diffResult.newViolations.length === 0 ? (
+                                      <Text type="supporting" style={{ fontSize: '12px', color: '#64748B' }}>
+                                        Không có
+                                      </Text>
+                                    ) : (
+                                      diffResult.newViolations.map((nv, idx) => (
+                                        <Text key={idx} type="body" style={{ fontSize: '12.5px', color: '#FDE68A' }}>
+                                          • {nv.clauseTitle} ({nv.riskLevel})
+                                        </Text>
+                                      ))
+                                    )}
+                                  </VStack>
+                                </HStack>
+                              </VStack>
+                            )}
+                          </Card>
+                        )}
+                      </>
+                    )}
                   </VStack>
                 )}
               </VStack>

@@ -40,7 +40,7 @@ export const MAX_ADMIN_BIGRAM_DENOMINATOR = 5;
 /**
  * Chuẩn hóa số trang / giới hạn kết quả về số nguyên dương an toàn trong biên [1, max]
  */
-function toSafePositiveInt(value: unknown, fallback: number, max = Number.MAX_SAFE_INTEGER): number {
+export function toSafePositiveInt(value: unknown, fallback: number, max = Number.MAX_SAFE_INTEGER): number {
   const num = Number(value);
   if (!Number.isFinite(num) || num < 1) return fallback;
   return Math.min(max, Math.trunc(num));
