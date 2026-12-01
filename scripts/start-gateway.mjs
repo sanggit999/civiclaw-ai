@@ -21,6 +21,7 @@ import { ContractAuditorAgent } from '../dist/contract/contract-auditor-agent.js
 import { SupabaseContractVersionStore } from '../dist/contract/supabase-version-store.js';
 import { InMemoryContractVersionStore } from '../dist/contract/in-memory-version-store.js';
 import { createApiGateway } from '../dist/api/gateway-factory.js';
+import { buildGatewaySecurityOptionsFromEnv } from '../dist/api/security-middleware.js';
 import { loadSearchSettingsFromSupabase } from '../dist/search/config-loader.js';
 import { readAllProcessedChunks } from './upload-chunks-to-supabase.mjs';
 
@@ -152,10 +153,11 @@ async function bootstrap() {
     inputRouter
   );
 
-  // 5. Khởi tạo Gateway Server
+  // 5. Khởi tạo Gateway Server (tích hợp Production Security Guard)
   const port = Number(process.env.PORT) || 3001;
+  const security = buildGatewaySecurityOptionsFromEnv(process.env);
   const server = createApiGateway({
-    config: { port },
+    config: { port, corsOrigins: security.corsOrigins, security },
     supabaseClient: supabase,
     ragPipeline: contextualPipeline,
     lifecycleManager,

@@ -1,4 +1,5 @@
 import { IncomingMessage, ServerResponse } from 'node:http';
+import type { GatewaySecurityOptions } from './security-middleware.js';
 
 /**
  * Cấu hình của API Gateway
@@ -9,6 +10,7 @@ export interface GatewayConfig {
   corsOrigins?: string[];
   enableSse?: boolean;
   requestTimeoutMs?: number;
+  security?: GatewaySecurityOptions;
 }
 
 /**

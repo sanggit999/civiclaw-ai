@@ -63,14 +63,14 @@ export async function readAllProcessedChunks() {
 export function normalizeDomain(domain) {
   const upper = (domain || '').toUpperCase();
   if (upper === 'INSURANCE') return 'SOCIAL_INSURANCE';
-  if (['TRAFFIC', 'LABOR', 'SOCIAL_INSURANCE', 'HOUSING', 'CIVIL'].includes(upper)) {
+  if (['TRAFFIC', 'LABOR', 'SOCIAL_INSURANCE', 'HOUSING', 'CIVIL', 'LAND'].includes(upper)) {
     return upper;
   }
   return 'OTHER';
 }
 
-export function toSupabaseRow(chunk) {
-  return {
+export function toSupabaseRow(chunk, resetEmbeddings = false) {
+  const row = {
     id: chunk.id,
     doc_number: chunk.docNumber,
     domain: normalizeDomain(chunk.domain),
@@ -81,22 +81,37 @@ export function toSupabaseRow(chunk) {
     full_reference: chunk.fullReference,
     content: chunk.content,
     keywords: chunk.keywords || [],
-    embedding: null,
   };
+  if (resetEmbeddings) {
+    row.embedding = null;
+  }
+  return row;
 }
 
 async function main() {
   const isDryRun = process.argv.includes('--dry-run');
+  const resetEmbeddings = process.argv.includes('--reset-embeddings');
+  const onlyDocArg = process.argv.find((a) => a.startsWith('--only-doc='));
+  const onlyDoc = onlyDocArg ? onlyDocArg.slice('--only-doc='.length).trim() : null;
 
   console.log('🚀 [CivicLaw AI] Bắt đầu tiến trình nạp dữ liệu điều luật vào Supabase...');
 
   // 1. Đọc toàn bộ chunks từ data/processed/
-  const chunks = await readAllProcessedChunks();
+  let chunks = await readAllProcessedChunks();
+  if (onlyDoc) {
+    chunks = chunks.filter((c) => c.docNumber === onlyDoc);
+    console.log(`🔎 Lọc theo văn bản --only-doc=${onlyDoc}: ${chunks.length} chunks`);
+  }
   console.log(`📦 Đã nạp thành công ${chunks.length.toLocaleString('vi-VN')} chunks từ ${PROCESSED_DIR}`);
+
+  if (chunks.length === 0) {
+    console.warn('⚠️ Không có chunk nào khớp điều kiện lọc. Kết thúc.');
+    return;
+  }
 
   if (isDryRun) {
     console.log(`🔍 [DRY RUN] Kiểm tra cấu trúc:`);
-    const sampleRow = toSupabaseRow(chunks[0]);
+    const sampleRow = toSupabaseRow(chunks[0], resetEmbeddings);
     console.log('Mẫu bản ghi hợp lệ:', JSON.stringify(sampleRow, null, 2));
     console.log(`✅ [DRY RUN] Dự kiến chia thành ${Math.ceil(chunks.length / BATCH_SIZE)} lô (${BATCH_SIZE} records/lô).`);
     return;
@@ -127,7 +142,7 @@ async function main() {
   for (let i = 0; i < chunks.length; i += BATCH_SIZE) {
     const batchIndex = Math.floor(i / BATCH_SIZE) + 1;
     const batchChunks = chunks.slice(i, i + BATCH_SIZE);
-    const rows = batchChunks.map(toSupabaseRow);
+    const rows = batchChunks.map((c) => toSupabaseRow(c, resetEmbeddings));
 
     const { error } = await client
       .from('legal_chunks')

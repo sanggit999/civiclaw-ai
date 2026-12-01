@@ -428,7 +428,7 @@ export default function KnowledgeGapsPage() {
               <Text type="body" style={{ fontSize: '13px', color: '#94A3B8', lineHeight: 1.5 }}>
                 {targetAction === 'resolved'
                   ? 'Hành động này đánh dấu câu hỏi đã có dữ liệu điều khoản trong hệ thống hoặc đã được nạp bổ sung vào cơ sở dữ liệu PostgreSQL pgvector.'
-                  : 'Bỏ qua câu hỏi này nếu nội dung không thuộc phạm vi 6 văn bản luật chính thống (5 lĩnh vực) hoặc không mang tính pháp lý.'}
+                  : 'Bỏ qua câu hỏi này nếu nội dung không thuộc phạm vi 7 văn bản luật chính thống (6 lĩnh vực) hoặc không mang tính pháp lý.'}
               </Text>
 
               <TextInput

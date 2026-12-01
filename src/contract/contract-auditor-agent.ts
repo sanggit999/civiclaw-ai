@@ -24,7 +24,7 @@ export interface ContractAuditorDependencies {
 /**
  * Trợ lý AI Tự chủ Rà soát Hợp đồng Cá nhân (Contract Auditor Agent)
  * Hoạt động dựa trên Dynamic Policy Provider (nạp từ Database/system_configs)
- * và kết nối Agentic RAG (kho 6 văn bản luật chính thống + Gemini LLM).
+ * và kết nối Agentic RAG (kho 7 văn bản luật chính thống + Gemini LLM).
  */
 export class ContractAuditorAgent {
   private config: Required<ContractAuditorConfig>;

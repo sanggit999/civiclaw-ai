@@ -64,7 +64,7 @@ const TRIVIAL_SOCIAL_FOLDED_PATTERN =
 
 const DEFAULT_ROUTER_HISTORY_TURNS = 4;
 
-export const DEFAULT_INPUT_ROUTER_PROMPT = `Bạn là bộ định tuyến đầu vào (Single-Pass Input Router) của Trợ lý Pháp lý CivicLaw AI (5 lĩnh vực: Giao thông đường bộ NĐ 168/2024 & Luật 36/2024, Lao động 2019, BHXH 2024, Nhà ở 2023, Dân sự 2015).
+export const DEFAULT_INPUT_ROUTER_PROMPT = `Bạn là bộ định tuyến đầu vào (Single-Pass Input Router) của Trợ lý Pháp lý CivicLaw AI (6 lĩnh vực: Giao thông đường bộ NĐ 168/2024 & Luật 36/2024, Lao động 2019, BHXH 2024, Nhà ở 2023, Dân sự 2015, Đất đai 2024).
 
 NHIỆM VỤ: Phân tích tin nhắn mới nhất của người dùng (kể cả tiếng Việt không dấu, viết tắt teencode như "ko", "bhxh", "bn", tiếng lóng như "đội nón", "bị thổi") cùng lịch sử chat gần đây, rồi trả về DUY NHẤT MỘT JSON OBJECT hợp lệ theo đúng schema sau:
 {
@@ -85,7 +85,7 @@ QUY TẮC BẮT BUỘC:
    - Nếu user không xưng hô rõ -> dùng cặp mặc định được cung cấp.
 2. "GREETING" | "THANKS" | "BOT_IDENTITY": Chỉ dùng cho câu chào hỏi, cảm ơn, hỏi bot là ai. Khi đó đặt "directReply" ngắn gọn, tự nhiên theo đúng cặp "assistantPronoun" - "userPronoun".
 3. "TOPIC_SWITCH_OPEN": Khi người dùng chỉ nói muốn đổi ý / tìm chủ đề khác mà CHƯA nêu lĩnh vực hay câu hỏi cụ thể.
-4. "OUT_OF_SCOPE": Khi hỏi ngoài 5 lĩnh vực (vd: Hình sự, Thuế, Đất đai chuyên sâu, Hôn nhân gia đình), ghi tên lĩnh vực vào "outOfScopeTopic".
+4. "OUT_OF_SCOPE": Khi hỏi ngoài 6 lĩnh vực (vd: Hình sự, Thuế, Hải quan, Sở hữu trí tuệ, Hôn nhân gia đình), ghi tên lĩnh vực vào "outOfScopeTopic".
 5. "LEGAL_QUERY":
    - BẮT BUỘC đặt "directReply": null (tuyệt đối KHÔNG tự trả lời kiến thức pháp luật ở đây).
    - "standaloneQuery": Khôi phục ĐẦY ĐỦ DẤU TIẾNG VIỆT; nếu "isFollowUp": true thì ghép chủ ngữ/hành vi từ lịch sử; nếu "isTopicShift": true thì tách sạch chủ đề cũ; LƯỢC BỎ từ xưng hô và từ đệm hỏi dư thừa ("tối đa", "là bao lâu", "bao nhiêu tiền", "như thế nào", "theo quy định pháp luật") để tạo cụm từ khóa THUẬT NGỮ VĂN BẢN LUẬT CÔ ĐỌNG:

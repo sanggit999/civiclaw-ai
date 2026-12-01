@@ -178,7 +178,7 @@ export default function ContractPlaygroundPage() {
   return (
     <PageContainer
       title="Sân Thử Nghiệm Kiểm Toán Hợp Đồng (Contract Auditor Testbed)"
-      description="Thử nghiệm trực tiếp Agentic Contract Auditor đối soát các điều khoản hợp đồng cá nhân với 6 văn bản luật chính thống và phát hiện bẫy pháp lý."
+      description="Thử nghiệm trực tiếp Agentic Contract Auditor đối soát các điều khoản hợp đồng cá nhân với 7 văn bản luật chính thống và phát hiện bẫy pháp lý."
     >
       {/* Thanh lựa chọn Preset mẫu nhanh */}
       <Card
@@ -334,7 +334,7 @@ export default function ContractPlaygroundPage() {
                     : 'AN TOÀN'
                 }
                 unit={`(${report.riskScore}/100)`}
-                subtitle="Chỉ số rủi ro tổng hợp dựa trên 6 văn bản luật"
+                subtitle="Chỉ số rủi ro tổng hợp dựa trên 7 văn bản luật"
                 badgeLabel={report.overallRisk}
                 badgeVariant={
                   report.overallRisk === 'RED'
@@ -370,9 +370,9 @@ export default function ContractPlaygroundPage() {
               <StatCard
                 icon="📚"
                 title="Căn Cứ Pháp Luật Đối Soát"
-                value="5"
+                value="7"
                 unit="bộ luật"
-                subtitle="Dân sự, Lao động, Nhà ở, BHXH, Giao thông"
+                subtitle="Dân sự, Lao động, Đất đai, Nhà ở, BHXH, Giao thông"
                 badgeLabel={report.versionNumber ? `PHIÊN BẢN v${report.versionNumber}` : 'ĐÃ ĐỐI SOÁT'}
                 badgeVariant="success"
                 progress={100}

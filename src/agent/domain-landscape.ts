@@ -7,12 +7,13 @@ import {
 
 /**
  * Cơ sở dữ liệu Siêu dữ liệu & Bản đồ Toàn cảnh (Domain Landscape)
- * của 6 văn bản luật thuộc 5 lĩnh vực cốt lõi trong cơ sở dữ liệu CivicLaw AI:
+ * của 7 văn bản luật thuộc 6 lĩnh vực cốt lõi trong cơ sở dữ liệu CivicLaw AI:
  * 1. TRAFFIC: Nghị định 168/2024/NĐ-CP & Luật Trật tự ATGTĐB 36/2024/QH15
  * 2. LABOR: Bộ luật Lao động 2019 (45/2019/QH14)
  * 3. INSURANCE: Luật Bảo hiểm xã hội 2024 (41/2024/QH15)
  * 4. HOUSING: Luật Nhà ở 2023 (27/2023/QH15)
  * 5. CIVIL: Bộ luật Dân sự 2015 (91/2015/QH13)
+ * 6. LAND: Luật Đất đai 2024 (31/2024/QH15)
  */
 export const DOMAINS_LANDSCAPE_DATA: Record<LegalDomain, DomainLandscapeInfo> = {
   TRAFFIC: {
@@ -343,6 +344,81 @@ export const DOMAINS_LANDSCAPE_DATA: Record<LegalDomain, DomainLandscapeInfo> = 
     ],
     citationScope: ['Bộ luật Dân sự 2015 (Bộ luật số 91/2015/QH13)'],
   },
+
+  LAND: {
+    domain: 'LAND',
+    domainNameVi: 'Đất đai & Bất động sản',
+    icon: '🗺️',
+    summary:
+      'Quy định toàn diện về chế độ sở hữu đất đai, quyền và nghĩa vụ của người sử dụng đất, cấp Giấy chứng nhận quyền sử dụng đất (Sổ đỏ), thu hồi, bồi thường, tái định cư và định giá đất theo Luật Đất đai 2024.',
+    documents: [
+      {
+        docNumber: '31/2024/QH15',
+        title: 'Luật Đất đai 2024',
+        officialRef: 'Luật số 31/2024/QH15 của Quốc hội',
+        effectiveDate: '2024-08-01',
+        domain: 'LAND',
+        keyTopics: [
+          'Cấp Giấy chứng nhận QSDĐ (Sổ đỏ)',
+          'Thu hồi đất & Bồi thường',
+          'Tái định cư',
+          'Chuyển mục đích sử dụng đất',
+          'Bảng giá đất',
+        ],
+        scopeDescription:
+          'Quy định về chế độ sở hữu đất đai, quyền hạn và trách nhiệm của Nhà nước, quyền và nghĩa vụ của công dân và người sử dụng đất đối với đất đai.',
+      },
+    ],
+    keyPillars: [
+      {
+        title: 'Cấp Giấy Chứng Nhận Quyền Sử Dụng Đất (Sổ Đỏ)',
+        detail:
+          'Quy định điều kiện, thẩm quyền cấp Giấy chứng nhận QSDĐ và quyền sở hữu tài sản gắn liền với đất đối với hộ gia đình, cá nhân đang sử dụng đất ổn định.',
+      },
+      {
+        title: 'Thu Hồi Đất, Bồi Thường, Hỗ Trợ & Tái Định Cư',
+        detail:
+          'Nguyên tắc bồi thường theo giá đất cụ thể, các trường hợp Nhà nước thu hồi đất vì mục đích quốc phòng, an ninh, phát triển kinh tế - xã hội và đảm bảo chỗ ở tái định cư.',
+      },
+      {
+        title: 'Giao Đất, Cho Thuê Đất & Chuyển Mục Đích Sử Dụng Đất',
+        detail:
+          'Các hình thức giao đất, cho thuê đất qua đấu giá, đấu thầu và điều kiện chuyển từ đất nông nghiệp sang đất ở.',
+      },
+      {
+        title: 'Định Giá Đất & Bảng Giá Đất Hàng Năm',
+        detail:
+          'Bỏ khung giá đất, áp dụng nguyên tắc thị trường khi xác định bảng giá đất hằng năm từ 01/01/2026 và 4 phương pháp định giá đất chuẩn.',
+      },
+    ],
+    guidedTopics: [
+      {
+        id: 'land-certificate',
+        title: 'Điều kiện cấp Giấy chứng nhận quyền sử dụng đất (Sổ đỏ)',
+        sampleQuery: 'Điều kiện cấp Giấy chứng nhận quyền sử dụng đất không có giấy tờ?',
+        description: 'Điều kiện công nhận quyền sử dụng đất cho hộ gia đình, cá nhân sử dụng ổn định.',
+      },
+      {
+        id: 'land-compensation',
+        title: 'Nguyên tắc bồi thường khi Nhà nước thu hồi đất',
+        sampleQuery: 'Nguyên tắc bồi thường về đất khi Nhà nước thu hồi đất?',
+        description: 'Quyền lợi bồi thường bằng đất hoặc tiền và bố trí tái định cư.',
+      },
+      {
+        id: 'land-purpose-change',
+        title: 'Chuyển mục đích sử dụng từ đất nông nghiệp sang đất ở',
+        sampleQuery: 'Thủ tục và điều kiện chuyển mục đích sử dụng đất sang đất ở?',
+        description: 'Thẩm quyền cho phép và căn cứ chuyển mục đích sử dụng đất.',
+      },
+      {
+        id: 'land-dispute',
+        title: 'Thẩm quyền giải quyết tranh chấp đất đai',
+        sampleQuery: 'Thẩm quyền giải quyết tranh chấp đất đai theo Luật Đất đai 2024?',
+        description: 'Hòa giải ở cơ sở và thẩm quyền giải quyết của UBND hoặc Tòa án.',
+      },
+    ],
+    citationScope: ['Luật Đất đai 2024 (Luật số 31/2024/QH15)'],
+  },
 };
 
 /**
@@ -352,6 +428,7 @@ function normalizeDomainKey(str: string): string {
   return (str || '')
     .trim()
     .toLowerCase()
+    .replace(/[đĐ]/g, 'd')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]/g, '');
@@ -399,12 +476,20 @@ export function getDomainLandscape(domain: LegalDomain | string): DomainLandscap
   ) {
     return DOMAINS_LANDSCAPE_DATA.CIVIL;
   }
+  if (
+    norm.includes('land') ||
+    norm.includes('datdai') ||
+    norm.includes('sodo') ||
+    norm.includes('batdongsan')
+  ) {
+    return DOMAINS_LANDSCAPE_DATA.LAND;
+  }
 
   return null;
 }
 
 /**
- * Lấy toàn bộ bản đồ 5 lĩnh vực
+ * Lấy toàn bộ bản đồ 6 lĩnh vực
  */
 export function getAllDomainLandscapes(): Record<LegalDomain, DomainLandscapeInfo> {
   return DOMAINS_LANDSCAPE_DATA;
@@ -438,11 +523,10 @@ const OUT_OF_SCOPE_DOMAINS: { pattern: RegExp; nameVi: string }[] = [
   { pattern: /(thuế\s+gtgt|thuế\s+tncn|thuế\s+tndn|thuế\s+thu\s+nhập|kê\s+khai\s+thuế|hoàn\s+thuế|quyết\s+toán\s+thuế|nộp\s+thuế|tiền\s+thuế)/i, nameVi: 'Thuế & Quản lý thuế' },
   { pattern: /(hải\s+quan|thông\s+quan|xuất\s+nhập\s+khẩu|thuế\s+xuất\s+khẩu)/i, nameVi: 'Hải quan & Xuất nhập khẩu' },
   { pattern: /(sở\s+hữu\s+trí\s+tuệ|bản\s+quyền|sáng\s+chế|nhãn\s+hiệu|kiểu\s+dáng\s+công\s+nghiệp)/i, nameVi: 'Sở hữu trí tuệ' },
-  { pattern: /(tranh\s+chấp\s+đất\s+đai|sổ\s+đỏ\s+đất\s+nông\s+nghiệp|thu\s+hồi\s+đất|giải\s+phóng\s+mặt\s+bằng|chuyển\s+mục\s+đích\s+sử\s+dụng\s+đất)/i, nameVi: 'Đất đai (Luật Đất đai)' },
 ];
 
 /**
- * Kiểm tra xem câu hỏi có thuộc lĩnh vực ngoài cơ sở dữ liệu 6 văn bản luật (5 lĩnh vực) hay không
+ * Kiểm tra xem câu hỏi có thuộc lĩnh vực ngoài cơ sở dữ liệu 7 văn bản luật (6 lĩnh vực) hay không
  */
 export function isOutOfScopeDomain(query: string): { isOutOfScope: boolean; detectedTopic?: string } {
   const trimmed = (query || '').trim();
@@ -514,6 +598,13 @@ export function detectExploratoryDomain(query: string): {
     /^bộ\s+luật\s+dân\s+sự(\s+2015)?$/i,
   ];
 
+  const landPatterns = [
+    /^(cho\s+tôi\s+(về|biết\s+về)?\s+)?(luật\s+)?đất\s+đai(\s+2024)?$/i,
+    /^(tổng\s+quan|tìm\s+hiểu|giới\s+thiệu|quy\s+định|pháp\s+luật)\s+(về\s+)?(luật\s+)?đất\s+đai(\s+2024)?$/i,
+    /^quy\s+định\s+về\s+đất\s+đai(\s+và\s+bất\s+động\s+sản)?$/i,
+    /^luật\s+31(\/2024)?(\/qh15)?$/i,
+  ];
+
   for (const pattern of trafficPatterns) {
     if (pattern.test(trimmed)) {
       return { domain: 'TRAFFIC', isExploratory: true, confidence: 0.98 };
@@ -544,6 +635,12 @@ export function detectExploratoryDomain(query: string): {
     }
   }
 
+  for (const pattern of landPatterns) {
+    if (pattern.test(trimmed)) {
+      return { domain: 'LAND', isExploratory: true, confidence: 0.98 };
+    }
+  }
+
   // 3. Kiểm tra bằng cách kết hợp tiền tố exploratory + tên lĩnh vực
   for (const prefix of EXPLORATORY_PREFIXES) {
     if (prefix.test(trimmed)) {
@@ -562,6 +659,9 @@ export function detectExploratoryDomain(query: string): {
       }
       if (stripped.includes('dân sự') || stripped.includes('hợp đồng dân sự')) {
         return { domain: 'CIVIL', isExploratory: true, confidence: 0.92 };
+      }
+      if (stripped.includes('đất đai') || stripped.includes('sổ đỏ') || stripped.includes('bất động sản')) {
+        return { domain: 'LAND', isExploratory: true, confidence: 0.92 };
       }
     }
   }
@@ -620,14 +720,15 @@ export function formatHonestFallback(query: string, detectedOutOfScopeDomain?: s
 
   return `⚠️ **Thông Báo Phạm Vi Cơ Sở Dữ Liệu Tra Cứu:**
 
-CivicLaw AI hiện tại tập trung vận hành chuyên sâu và cam kết **100% trích dẫn chính thống** cho **5 lĩnh vực pháp luật cốt lõi**:
+CivicLaw AI hiện tại tập trung vận hành chuyên sâu và cam kết **100% trích dẫn chính thống** cho **6 lĩnh vực pháp luật cốt lõi**:
 1. 🚦 **Giao thông đường bộ:** Nghị định 168/2024/NĐ-CP & Luật TTATGTĐB 2024 (Luật số 36/2024/QH15).
 2. 👷 **Lao động & Việc làm:** Bộ luật Lao động 2019 (Luật số 45/2019/QH14).
 3. 🏥 **Bảo hiểm xã hội:** Luật Bảo hiểm xã hội 2024 (Luật số 41/2024/QH15).
 4. 🏠 **Nhà ở & Chung cư:** Luật Nhà ở 2023 (Luật số 27/2023/QH15).
 5. ⚖️ **Hợp đồng & Dân sự:** Bộ luật Dân sự 2015 (Bộ luật số 91/2015/QH13).
+6. 🗺️ **Đất đai & Bất động sản:** Luật Đất đai 2024 (Luật số 31/2024/QH15).
 
-Câu hỏi của Bạn liên quan đến chủ đề **nằm ngoài phạm vi 5 bộ luật trên**${topicMention}. 
+Câu hỏi của Bạn liên quan đến chủ đề **nằm ngoài phạm vi 6 lĩnh vực trên**${topicMention}. 
 Để đảm bảo tính chuẩn xác pháp lý và bảo vệ quyền lợi tối cao của công dân, CivicLaw AI từ chối đưa ra suy đoán không có căn cứ điều luật trong cơ sở dữ liệu.
 
 📌 **Khuyến nghị hỗ trợ:**

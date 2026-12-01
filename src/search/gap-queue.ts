@@ -52,7 +52,8 @@ export const DOMAIN_KEYWORD_PATTERNS: Array<{ domain: ExtendedDomain; pattern: R
   { domain: 'TRAFFIC', pattern: /xe|giao thông|bằng lái|gplx|ô tô|mô tô|đèn đỏ|phạt|làn đường|tai nạn/ },
   { domain: 'LABOR', pattern: /lao động|tiền lương|nghỉ phép|hợp đồng lao động|sa thải|thử việc|tăng ca/ },
   { domain: 'SOCIAL_INSURANCE', pattern: /bảo hiểm|bhxh|bhyt|thai sản|hưu trí|trợ cấp/ },
-  { domain: 'HOUSING', pattern: /nhà ở|thuê nhà|đặt cọc|chung cư|sổ hồng|sổ đỏ/ },
+  { domain: 'HOUSING', pattern: /nhà ở|thuê nhà|đặt cọc|chung cư|sổ hồng/ },
+  { domain: 'LAND', pattern: /đất đai|thu hồi đất|bồi thường đất|chuyển mục đích sử dụng đất|giá đất|giao đất|cho thuê đất|quyền sử dụng đất|sổ đỏ/ },
 ];
 
 /**

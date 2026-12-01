@@ -50,6 +50,13 @@ const TARGET_LAWS = [
     sectionsCount: 6,
     filename: '91_2015_QH13.txt',
   },
+  {
+    id: '31_2024_QH15',
+    name: 'Luật Đất đai 2024 (31/2024/QH15)',
+    baseTitle: 'Luật Đất đai nước Cộng hòa xã hội chủ nghĩa Việt Nam 2024',
+    chaptersCount: 16,
+    filename: '31_2024_QH15.txt',
+  },
 ];
 
 function htmlToPlainText(html) {

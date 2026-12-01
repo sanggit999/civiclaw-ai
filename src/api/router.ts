@@ -1,6 +1,7 @@
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { GatewayConfig, RouteHandler, sendError } from './types.js';
+import { GatewaySecurityGuard, SECURITY_RESPONSE_HEADERS } from './security-middleware.js';
 
 interface RouteEntry {
   method: string;
@@ -10,14 +11,17 @@ interface RouteEntry {
 
 /**
  * Bộ Điều Hướng HTTP (Lightweight Native Router)
- * Hỗ trợ tra cứu nhanh, xử lý CORS Preflight, chuẩn hóa trailing slash, Request ID và xử lý lỗi 404/500 chuẩn.
+ * Hỗ trợ tra cứu nhanh, xử lý CORS Whitelist, Security Headers, Rate Limiting, Auth, Request ID và xử lý lỗi chuẩn.
  */
 export class HttpRouter {
   private routes: RouteEntry[] = [];
-  private corsOrigins: string[];
+  private securityGuard: GatewaySecurityGuard;
 
   constructor(config?: Partial<GatewayConfig>) {
-    this.corsOrigins = config?.corsOrigins || ['*'];
+    this.securityGuard = new GatewaySecurityGuard({
+      ...(config?.security || {}),
+      corsOrigins: config?.security?.corsOrigins ?? config?.corsOrigins ?? ['*'],
+    });
   }
 
   /**
@@ -69,37 +73,76 @@ export class HttpRouter {
    * Xử lý request HTTP đến
    */
   async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const origin = req.headers.origin || '*';
-    const allowedOrigin = this.corsOrigins.includes('*')
-      ? '*'
-      : (this.corsOrigins.includes(origin) ? origin : this.corsOrigins[0]);
+    const reqHeaders = req.headers || {};
+    const origin = typeof reqHeaders.origin === 'string' ? reqHeaders.origin : undefined;
+    const allowedOrigin = this.securityGuard.resolveCorsOrigin(origin);
 
     // Gán mã định danh phân tích truy vết (Correlation ID)
-    const requestId = (req.headers['x-request-id'] as string) || randomUUID();
+    const requestId = (reqHeaders['x-request-id'] as string) || randomUUID();
 
-    // Thiết lập CORS Headers chuẩn
-    const corsHeaders: Record<string, string> = {
-      'Access-Control-Allow-Origin': allowedOrigin,
+    // Thiết lập CORS + Security Headers chuẩn OWASP
+    const baseHeaders: Record<string, string> = {
+      ...SECURITY_RESPONSE_HEADERS,
       'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization, Accept, X-Request-Id',
-      'Access-Control-Expose-Headers': 'X-Request-Id, Content-Length',
+      'Access-Control-Allow-Headers':
+        'Content-Type, Authorization, Accept, X-Request-Id, X-Api-Key, X-Admin-Token',
+      'Access-Control-Expose-Headers':
+        'X-Request-Id, Content-Length, X-RateLimit-Limit, X-RateLimit-Remaining, Retry-After',
       'Access-Control-Max-Age': '86400',
       'X-Request-Id': requestId,
     };
+    if (allowedOrigin) {
+      baseHeaders['Access-Control-Allow-Origin'] = allowedOrigin;
+      if (allowedOrigin !== '*') {
+        baseHeaders.Vary = 'Origin';
+      }
+    }
 
     // 1. Xử lý CORS Preflight (OPTIONS)
     if (req.method === 'OPTIONS') {
-      res.writeHead(204, corsHeaders);
+      res.writeHead(204, baseHeaders);
       res.end();
       return;
     }
 
-    // 2. Tra cứu route
     const rawUrl = req.url || '/';
     const cleanPath = this.normalizePath(rawUrl);
-    const handler = this.lookup(req.method || 'GET', cleanPath);
 
-    this.applyCorsHeaders(res, corsHeaders);
+    this.applyCorsHeaders(res, baseHeaders);
+
+    // 2. Kiểm tra Rate Limiting (nếu bật)
+    const rateCheck = this.securityGuard.checkRateLimit(req, cleanPath);
+    if (rateCheck) {
+      this.applyCorsHeaders(res, {
+        'X-RateLimit-Limit': String(rateCheck.limit),
+        'X-RateLimit-Remaining': String(rateCheck.remaining),
+      });
+      if (!rateCheck.allowed) {
+        this.applyCorsHeaders(res, { 'Retry-After': String(rateCheck.retryAfterSeconds) });
+        sendError(
+          res,
+          429,
+          'RATE_LIMITED',
+          `Vượt quá giới hạn tần suất yêu cầu (${rateCheck.limit} requests). Vui lòng thử lại sau ${rateCheck.retryAfterSeconds} giây.`
+        );
+        return;
+      }
+    }
+
+    // 3. Kiểm tra Xác thực API Key / Admin Token (nếu cấu hình)
+    const authCheck = this.securityGuard.checkAuth(req, cleanPath);
+    if (!authCheck.allowed) {
+      sendError(
+        res,
+        401,
+        'UNAUTHORIZED',
+        authCheck.reason || 'Không có quyền truy cập API Gateway.'
+      );
+      return;
+    }
+
+    // 4. Tra cứu route
+    const handler = this.lookup(req.method || 'GET', cleanPath);
 
     if (!handler) {
       sendError(res, 404, 'NOT_FOUND', `Không tìm thấy endpoint: ${req.method} ${cleanPath}`);

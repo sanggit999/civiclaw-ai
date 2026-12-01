@@ -58,6 +58,15 @@ const LAWS_METADATA = [
     rawFile: '91_2015_QH13.txt',
     outputFile: '91_2015_QH13.chunks.json',
   },
+  {
+    docNumber: '31/2024/QH15',
+    title: 'Luật Đất đai 2024',
+    domain: 'LAND',
+    effectiveDate: '2024-08-01',
+    sourceUrl: 'https://vanban.chinhphu.vn/?pageid=27160&docid=209717',
+    rawFile: '31_2024_QH15.txt',
+    outputFile: '31_2024_QH15.chunks.json',
+  },
 ];
 
 async function ingestAll() {

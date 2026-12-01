@@ -206,7 +206,7 @@ describe('Lát 5: Tích hợp CivicLawAgent vào ContextualRagPipeline & API Gat
     expect(result.isGrounded).toBe(false);
     expect(result.fallbackTriggered).toBe(true);
     expect(result.answer).toContain('Hình sự');
-    expect(result.answer).toContain('nằm ngoài phạm vi 5 bộ luật trên');
+    expect(result.answer).toContain('nằm ngoài phạm vi 6 lĩnh vực trên');
   });
 
   it('6. REST API Controller (POST /api/v1/chat): Trả về đầy đủ thông tin domain và guidedTopics', async () => {

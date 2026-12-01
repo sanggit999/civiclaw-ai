@@ -1,6 +1,6 @@
-import { timingSafeEqual } from 'node:crypto';
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { SupabaseClient } from '@supabase/supabase-js';
+import { timingSafeTokenEqual } from '../security-middleware.js';
 import { loadSearchSettingsFromSupabase, SupabaseFromLike } from '../../search/config-loader.js';
 import {
   LegalSearchEngine,
@@ -21,14 +21,6 @@ export interface SearchRequestBody {
   page?: number;
   mode?: SearchMode;
   useSemantic?: boolean;
-}
-
-function isTokenEqual(provided: string | string[] | undefined, expected: string): boolean {
-  if (typeof provided !== 'string' || !provided) return false;
-  const a = Buffer.from(provided, 'utf8');
-  const b = Buffer.from(expected, 'utf8');
-  if (a.length !== b.length) return false;
-  return timingSafeEqual(a, b);
 }
 
 /**
@@ -216,7 +208,7 @@ export class SearchController {
    * Nạp lại stop_words, search_weights, confidence_threshold, min_query_length từ Supabase system_configs
    */
   async handleReloadConfig(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    if (this.adminSecret && !isTokenEqual(req.headers['x-admin-token'], this.adminSecret)) {
+    if (this.adminSecret && !timingSafeTokenEqual(req.headers['x-admin-token'], this.adminSecret)) {
       sendError(res, 401, 'UNAUTHORIZED', 'Thiếu hoặc sai x-admin-token.');
       return;
     }

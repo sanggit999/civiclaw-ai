@@ -106,7 +106,7 @@ export const DEFAULT_DOMAIN_CATALOG: Record<string, { name: string; description:
   },
   LAND: {
     name: 'Đất đai & Bất động sản',
-    description: 'Luật Đất đai 2024 (Sẵn sàng mở rộng)',
+    description: 'Luật Đất đai 2024 (31/2024/QH15)',
   },
 };
 
@@ -120,6 +120,7 @@ export const DOCUMENT_TITLE_CATALOG: Record<string, string> = {
   '41/2024/QH15': 'Luật Bảo hiểm xã hội 2024',
   '27/2023/QH15': 'Luật Nhà ở 2023',
   '91/2015/QH13': 'Bộ luật Dân sự 2015',
+  '31/2024/QH15': 'Luật Đất đai 2024',
 };
 
 /**

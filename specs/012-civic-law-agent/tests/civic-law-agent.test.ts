@@ -137,7 +137,7 @@ describe('CivicLaw Legal Agent & Domain Landscape (Bounded ReAct)', () => {
       const fallbackMsg = formatHonestFallback('Tội giết người', 'Hình sự (Bộ luật Hình sự)');
       expect(fallbackMsg).toContain('⚠️ **Thông Báo Phạm Vi Cơ Sở Dữ Liệu Tra Cứu:**');
       expect(fallbackMsg).toContain('Hình sự (Bộ luật Hình sự)');
-      expect(fallbackMsg).toContain('5 lĩnh vực pháp luật cốt lõi');
+      expect(fallbackMsg).toContain('6 lĩnh vực pháp luật cốt lõi');
       expect(fallbackMsg).toContain('vanban.chinhphu.vn');
     });
   });
@@ -264,5 +264,5 @@ describe('CivicLaw Legal Agent & Domain Landscape (Bounded ReAct)', () => {
 });
 
 function fallbackCheck(text: string): boolean {
-  return text.includes('5 lĩnh vực pháp luật cốt lõi') && text.includes('vanban.chinhphu.vn');
+  return text.includes('6 lĩnh vực pháp luật cốt lõi') && text.includes('vanban.chinhphu.vn');
 }

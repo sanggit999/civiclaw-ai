@@ -21,17 +21,17 @@ describe('Spec 022: Pre-Production Polish & Admin Build Fix', () => {
     expect(source).not.toMatch(/<Banner[^>]*\bmessage=/s);
   });
 
-  it('t2: Đồng bộ thông điệp sang 6 văn bản luật / 5 lĩnh vực và bỏ hardcode 4.715 chunks', () => {
-    expect(SEARCH_MESSAGES.NOT_FOUND_FALLBACK).toContain('6 văn bản luật hiện hành');
-    expect(DEFAULT_CIVIC_LAW_AGENT_OPTIONS.queryRewritePromptTemplate).toContain('6 văn bản luật');
-    expect(DEFAULT_CIVIC_LAW_AGENT_OPTIONS.queryRewritePromptTemplate).toContain('Dân sự 2015');
+  it('t2: Đồng bộ thông điệp sang 7 văn bản luật / 6 lĩnh vực và bỏ hardcode 4.715 chunks', () => {
+    expect(SEARCH_MESSAGES.NOT_FOUND_FALLBACK).toContain('7 văn bản luật hiện hành');
+    expect(DEFAULT_CIVIC_LAW_AGENT_OPTIONS.queryRewritePromptTemplate).toContain('7 văn bản luật');
+    expect(DEFAULT_CIVIC_LAW_AGENT_OPTIONS.queryRewritePromptTemplate).toContain('Đất đai 2024');
 
     const identity = formatPersonalizedIdentity({
       userPronoun: 'em',
       assistantPronoun: 'anh',
       formality: 'friendly',
     });
-    expect(identity).toContain('6 văn bản luật thuộc 5 lĩnh vực cốt lõi');
+    expect(identity).toContain('7 văn bản luật thuộc 6 lĩnh vực cốt lõi');
 
     const startGatewayPath = path.resolve(process.cwd(), 'scripts/start-gateway.mjs');
     const gatewaySource = fs.readFileSync(startGatewayPath, 'utf8');
@@ -40,6 +40,6 @@ describe('Spec 022: Pre-Production Polish & Admin Build Fix', () => {
 
   it('t2-compat: Bảo toàn hợp đồng fallback của Spec 012 (domain-landscape)', () => {
     const fallback = formatHonestFallback('luật hình sự');
-    expect(fallback).toContain('nằm ngoài phạm vi 5 bộ luật trên');
+    expect(fallback).toContain('nằm ngoài phạm vi 6 lĩnh vực trên');
   });
 });

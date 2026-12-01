@@ -9,7 +9,7 @@ describe('Batch Upload Pipeline (Slice 3)', () => {
 
   it('toàn bộ chunks thỏa mãn các ràng buộc schema của public.legal_chunks', async () => {
     const chunks = await readAllProcessedChunks();
-    const validDomains = new Set(['TRAFFIC', 'LABOR', 'SOCIAL_INSURANCE', 'HOUSING', 'CIVIL', 'OTHER']);
+    const validDomains = new Set(['TRAFFIC', 'LABOR', 'SOCIAL_INSURANCE', 'HOUSING', 'CIVIL', 'LAND', 'OTHER']);
 
     for (let i = 0; i < chunks.length; i++) {
       const row = toSupabaseRow(chunks[i]);

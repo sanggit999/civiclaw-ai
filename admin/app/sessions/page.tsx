@@ -201,7 +201,7 @@ export default function SessionsAuditPage() {
             title="Tỷ Lệ Trích Dẫn Luật"
             value="100%"
             unit="Grounded"
-            subtitle="Zero bịa đặt • Căn cứ chính xác theo 6 văn bản luật"
+            subtitle="Zero bịa đặt • Căn cứ chính xác theo 7 văn bản luật"
             badgeLabel="CHUẨN PHÁP LÝ"
             badgeVariant="success"
             progress={100}

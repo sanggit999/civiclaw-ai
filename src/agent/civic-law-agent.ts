@@ -245,7 +245,7 @@ export interface CivicLawAgentDependencies {
  *    Agent kích hoạt tool `domain_landscape` để tổng hợp bản đồ lộ trình pháp lý và gợi ý chủ đề tương tác.
  * 2. Specific Legal Inquiry / Violation: Khi công dân hỏi vi phạm hoặc tình huống cụ thể (vd: 'Vượt đèn đỏ xe máy...'),
  *    Agent định tuyến sang tool `search_legal_code` (RAG Pipeline) để truy xuất căn cứ và trích dẫn chính thống.
- * 3. Out of Scope / DB Bounds: Khi công dân hỏi lĩnh vực ngoài 6 văn bản luật (5 lĩnh vực) trong DB (vd: Hình sự, Thuế),
+ * 3. Out of Scope / DB Bounds: Khi công dân hỏi lĩnh vực ngoài 7 văn bản luật (6 lĩnh vực) trong DB (vd: Hình sự, Thuế),
  *    Agent kích hoạt tool `honest_fallback` để phản hồi minh bạch, trung thực, không ảo giác.
  */
 export class CivicLawAgent {
@@ -284,7 +284,7 @@ export class CivicLawAgent {
     // 1. Tool Toàn cảnh lĩnh vực (Domain Landscape)
     this.tools.set('domain_landscape', {
       name: 'domain_landscape',
-      description: 'Tổng hợp bản đồ quy định pháp luật và gợi ý chủ đề tương tác khi công dân hỏi tổng quan về 1 trong 5 lĩnh vực.',
+      description: 'Tổng hợp bản đồ quy định pháp luật và gợi ý chủ đề tương tác khi công dân hỏi tổng quan về 1 trong 6 lĩnh vực.',
       execute: async (input: { domain: LegalDomain }) => {
         const landscape = getDomainLandscape(input.domain);
         if (!landscape) {
@@ -386,7 +386,7 @@ export class CivicLawAgent {
     // 3. Tool Phản hồi Trung thực ngoài phạm vi (Honest Fallback)
     this.tools.set('honest_fallback', {
       name: 'honest_fallback',
-      description: 'Phản hồi trung thực khi câu hỏi nằm ngoài phạm vi cơ sở dữ liệu 6 văn bản luật (5 lĩnh vực), hướng dẫn công dân nguồn tra cứu chính thống.',
+      description: 'Phản hồi trung thực khi câu hỏi nằm ngoài phạm vi cơ sở dữ liệu 7 văn bản luật (6 lĩnh vực), hướng dẫn công dân nguồn tra cứu chính thống.',
       execute: async (input: { query: string; detectedTopic?: string }) => {
         const answer = formatHonestFallback(input.query, input.detectedTopic);
 
@@ -409,7 +409,7 @@ export class CivicLawAgent {
     // 4. Tool Điều hướng khi người dùng muốn tìm hiểu ý khác (Direct Clarification)
     this.tools.set('direct_clarification', {
       name: 'direct_clarification',
-      description: 'Gợi ý 5 lĩnh vực pháp luật và chủ đề mẫu khi người dùng muốn chuyển sang tìm ý khác.',
+      description: 'Gợi ý 6 lĩnh vực pháp luật và chủ đề mẫu khi người dùng muốn chuyển sang tìm ý khác.',
       execute: async (input: { persona?: ConversationPersona }) => {
         const persona = input.persona || DEFAULT_CONVERSATION_PERSONA;
         const landscapes = Object.values(DOMAINS_LANDSCAPE_DATA);
@@ -421,7 +421,7 @@ export class CivicLawAgent {
         const userTitle =
           persona.userPronoun.charAt(0).toUpperCase() + persona.userPronoun.slice(1);
         const answer =
-          `Được chứ ${persona.userPronoun}! ${persona.assistantPronoun} sẵn sàng hỗ trợ ${persona.userPronoun} chuyển sang tìm hiểu vấn đề khác trong 5 lĩnh vực dưới đây:\n\n` +
+          `Được chứ ${persona.userPronoun}! ${persona.assistantPronoun} sẵn sàng hỗ trợ ${persona.userPronoun} chuyển sang tìm hiểu vấn đề khác trong 6 lĩnh vực dưới đây:\n\n` +
           `${domainLines}\n\n` +
           `${userTitle} cứ nhắn trực tiếp tình huống hoặc điều luật muốn tra cứu cho ${persona.assistantPronoun} nhé!`;
 
@@ -669,11 +669,11 @@ TRUY VẤN THUẬT NGỮ PHÁP LUẬT:`;
       };
     }
 
-    // 1. Kiểm tra Ngoài phạm vi 6 văn bản luật / 5 lĩnh vực (Out of Scope Check)
+    // 1. Kiểm tra Ngoài phạm vi 7 văn bản luật / 6 lĩnh vực (Out of Scope Check)
     const outOfScope = isOutOfScopeDomain(trimmed);
     if (outOfScope.isOutOfScope) {
       return {
-        thought: `Câu hỏi phát hiện chủ đề '${outOfScope.detectedTopic || 'ngoài cơ sở dữ liệu'}' nằm ngoài phạm vi 6 văn bản luật thuộc 5 lĩnh vực của CivicLaw AI. Kích hoạt honest_fallback để phản hồi minh bạch, từ chối ảo giác.`,
+        thought: `Câu hỏi phát hiện chủ đề '${outOfScope.detectedTopic || 'ngoài cơ sở dữ liệu'}' nằm ngoài phạm vi 7 văn bản luật thuộc 6 lĩnh vực của CivicLaw AI. Kích hoạt honest_fallback để phản hồi minh bạch, từ chối ảo giác.`,
         action: 'honest_fallback',
         actionInput: { query: trimmed, detectedTopic: outOfScope.detectedTopic },
         confidence: 0.99,

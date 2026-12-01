@@ -17,7 +17,7 @@ export interface AdminSystemStats {
  * Dành riêng cho bảng điều khiển quản trị CivicLaw AI
  */
 export async function GET() {
-  const DEFAULT_CHUNKS_COUNT = 6568;
+  const DEFAULT_CHUNKS_COUNT = 8666;
   const fallbackStats: AdminSystemStats = {
     legalChunksCount: DEFAULT_CHUNKS_COUNT,
     unresolvedQueriesCount: 0,

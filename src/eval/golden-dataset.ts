@@ -1,7 +1,7 @@
 import { GoldenContractCase, GoldenRetrievalCase } from './types.js';
 
 /**
- * Bộ câu hỏi chuẩn (Golden Retrieval Dataset) đối chiếu trực tiếp với 6 bộ luật trong data/processed/
+ * Bộ câu hỏi chuẩn (Golden Retrieval Dataset) đối chiếu trực tiếp với 7 bộ luật trong data/processed/
  */
 export const DEFAULT_GOLDEN_RETRIEVAL_CASES: GoldenRetrievalCase[] = [
   {
@@ -94,6 +94,20 @@ export const DEFAULT_GOLDEN_RETRIEVAL_CASES: GoldenRetrievalCase[] = [
     domain: 'CIVIL',
     expectedDocNumbers: ['91/2015/QH13'],
     expectedArticleHints: ['Điều 468'],
+  },
+  {
+    id: 'ret-land-compensation',
+    query: 'nguyen tac boi thuong ve dat khi nha nuoc thu hoi dat',
+    domain: 'LAND',
+    expectedDocNumbers: ['31/2024/QH15'],
+    expectedArticleHints: ['Điều 91'],
+  },
+  {
+    id: 'ret-land-certificate',
+    query: 'dieu kien cap giay chung nhan quyen su dung dat',
+    domain: 'LAND',
+    expectedDocNumbers: ['31/2024/QH15'],
+    expectedArticleHints: ['Điều 137', 'Điều 138', 'Điều 135'],
   },
   {
     id: 'ret-oos-satellite',

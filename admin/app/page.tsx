@@ -294,7 +294,7 @@ export default function DashboardPage() {
     </HStack>
   );
 
-  const DEFAULT_CHUNKS_FALLBACK = 6568;
+  const DEFAULT_CHUNKS_FALLBACK = 8666;
   const totalGapsCount = stats?.unresolvedQueriesCount ?? 0;
   const pendingGapsCount = stats?.unresolvedPendingCount ?? 0;
   const resolvedGapsCount = Math.max(0, totalGapsCount - pendingGapsCount);
@@ -332,7 +332,7 @@ export default function DashboardPage() {
                 Hệ thống ghi nhận {pendingGapsCount} khoảng trống tri thức mới đang chờ xử lý
               </span>
               <span style={{ fontSize: '12px', color: '#CBD5E1', lineHeight: 1.4 }}>
-                Có các câu hỏi thực tế từ công dân chưa có dữ liệu điều luật đối soát trực tiếp trong 6 bộ luật chính thống. Cần chuyên viên pháp lý thẩm định.
+                Có các câu hỏi thực tế từ công dân chưa có dữ liệu điều luật đối soát trực tiếp trong 7 bộ luật chính thống. Cần chuyên viên pháp lý thẩm định.
               </span>
             </div>
           </div>
@@ -369,7 +369,7 @@ export default function DashboardPage() {
             title="Kho Dữ Liệu Pháp Luật"
             value={totalChunksCount}
             unit="chunks"
-            subtitle="6 Văn bản: NĐ 168/2024, Luật 36/2024, BLLĐ 2019, BHXH 2024, Nhà ở 2023, BLDS 2015"
+            subtitle="7 Văn bản: NĐ 168/2024, Luật 36/2024, BLLĐ 2019, BHXH 2024, Nhà ở 2023, BLDS 2015, Đất đai 2024"
             badgeLabel={
               typeof health?.database?.embeddedChunkCount === 'number'
                 ? `pgvector 768d (${health.database.embeddedChunkCount.toLocaleString('vi-VN')})`

@@ -194,7 +194,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           label="Tra cứu Kho Luật"
           href="/laws"
           isSelected={pathname === '/laws'}
-          endContent={<Badge label="4.7k" variant="teal" />}
+          endContent={<Badge label="7 Luật" variant="teal" />}
         />
         <SideNavItem
           size="lg"

@@ -24,12 +24,13 @@ import {
 } from '@/lib/api-client';
 
 const DOMAIN_OPTIONS = [
-  { value: 'all', label: 'Tất cả (6 Bộ luật)' },
+  { value: 'all', label: 'Tất cả (7 Bộ luật)' },
   { value: 'Giao thông', label: 'Giao thông' },
   { value: 'Lao động', label: 'Lao động' },
   { value: 'BHXH', label: 'BHXH' },
   { value: 'Nhà ở', label: 'Nhà ở' },
   { value: 'Dân sự', label: 'Dân sự' },
+  { value: 'Đất đai', label: 'Đất đai' },
 ];
 
 const QUICK_PRESETS = [
@@ -63,6 +64,12 @@ const QUICK_PRESETS = [
     label: 'Hợp đồng vô hiệu',
     query: 'Các trường hợp giao dịch dân sự vô hiệu do vi phạm điều cấm của luật?',
   },
+  {
+    icon: '🗺️',
+    domain: 'Đất đai',
+    label: 'Cấp Sổ đỏ 2024',
+    query: 'Điều kiện cấp Giấy chứng nhận quyền sử dụng đất theo Luật Đất đai 2024?',
+  },
 ];
 
 function generateSessionId(): string {
@@ -91,7 +98,7 @@ export default function ChatPlaygroundPage() {
       id: 'welcome-msg',
       role: 'assistant',
       content:
-        'Xin chào Quản trị viên! Đây là Sân Thử Nghiệm Hỏi Đáp Pháp Lý AI (Chatbot Playground).\n\nBạn có thể nhập câu hỏi thực tế hoặc bấm chọn các câu hỏi mẫu bên dưới để kiểm chứng trực quan phản xạ của AI: quy trình suy luận (Reasoning Pulse), sinh câu trả lời theo thời gian thực và đối soát căn cứ trích dẫn chính thống từ 6 bộ luật.',
+        'Xin chào Quản trị viên! Đây là Sân Thử Nghiệm Hỏi Đáp Pháp Lý AI (Chatbot Playground).\n\nBạn có thể nhập câu hỏi thực tế hoặc bấm chọn các câu hỏi mẫu bên dưới để kiểm chứng trực quan phản xạ của AI: quy trình suy luận (Reasoning Pulse), sinh câu trả lời theo thời gian thực và đối soát căn cứ trích dẫn chính thống từ 7 bộ luật.',
       timestamp: 'Sẵn sàng',
       isGrounded: true,
       confidenceScore: 1.0,
@@ -314,7 +321,7 @@ export default function ChatPlaygroundPage() {
   return (
     <PageContainer
       title="Sân Thử Nghiệm Hỏi Đáp Pháp Lý AI (Chatbot Playground)"
-      description="Kiểm chứng trực quan luồng suy luận (Reasoning Pulse), sinh câu trả lời theo thời gian thực và đối soát căn cứ trích dẫn 6 bộ luật."
+      description="Kiểm chứng trực quan luồng suy luận (Reasoning Pulse), sinh câu trả lời theo thời gian thực và đối soát căn cứ trích dẫn 7 bộ luật."
       headerEndContent={
         <HStack gap={2} vAlign="center">
           <Badge label={`Phiên: ${sessionId.slice(0, 16)}`} variant="neutral" />
@@ -407,7 +414,7 @@ export default function ChatPlaygroundPage() {
         </Card>
 
         {/* ======================================================== */}
-        {/* 2. DẢI CÂU HỎI MẪU QUICK PRESETS (5 LĨNH VỰC / 6 LUẬT)  */}
+        {/* 2. DẢI CÂU HỎI MẪU QUICK PRESETS (6 LĨNH VỰC / 7 LUẬT)  */}
         {/* ======================================================== */}
         <HStack gap={2} vAlign="center" wrap="wrap">
           <Text type="supporting" style={{ fontSize: '11px', fontWeight: 600, color: '#64748B', textTransform: 'uppercase' }}>
