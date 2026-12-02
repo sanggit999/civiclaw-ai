@@ -117,6 +117,12 @@ export class LegalSearchEngine {
     return this.gapQueue;
   }
 
+  public getChunksByIds(ids: string[]): LegalChunk[] {
+    if (!ids || ids.length === 0) return [];
+    const idSet = new Set(ids);
+    return this.chunks.filter((c) => idSet.has(c.id));
+  }
+
   public getConfig(): SearchEngineConfig {
     return {
       ...this.config,

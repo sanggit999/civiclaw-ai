@@ -5,6 +5,8 @@ import { HealthController, HealthControllerOptions } from './controllers/health-
 import { ChatController } from './controllers/chat-controller.js';
 import { ContractController } from './controllers/contract-controller.js';
 import { SearchController } from './controllers/search-controller.js';
+import { McpController } from './controllers/mcp-controller.js';
+import { CivicLawMcpHandler } from '../mcp/civiclaw-mcp-handler.js';
 import { IContextualRagPipeline } from '../session/pipeline.js';
 import { ContractLifecycleManager } from '../contract/contract-lifecycle-manager.js';
 import { IContractVersionStore } from '../contract/version-types.js';
@@ -20,6 +22,7 @@ export interface GatewayDependencies {
   versionStore?: IContractVersionStore;
   searchEngine?: LegalSearchEngine;
   hybridRetriever?: HybridLegalRetriever;
+  mcpHandler?: CivicLawMcpHandler;
   healthOptions?: HealthControllerOptions;
 }
 
@@ -69,6 +72,12 @@ export function createApiGateway(deps?: GatewayDependencies): ApiGatewayServer {
     router.register('POST', '/api/v1/search/reload-config', (req, res) =>
       searchController.handleReloadConfig(req, res)
     );
+  }
+
+  // 5. CivicLaw Retrieval MCP Server (POST /mcp - bảo vệ bằng x-api-key)
+  if (deps?.mcpHandler) {
+    const mcpController = new McpController(deps.mcpHandler);
+    router.register('POST', '/mcp', (req, res) => mcpController.handleRpc(req, res));
   }
 
   return new ApiGatewayServer(deps?.config, router);

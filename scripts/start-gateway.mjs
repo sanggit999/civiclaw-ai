@@ -3,9 +3,11 @@ import { getSupabaseClient } from '../dist/storage/supabase-client.js';
 import { DEFAULT_SEARCH_CONFIG, LegalSearchEngine } from '../dist/search/engine.js';
 import { HybridLegalRetriever } from '../dist/search/hybrid-retriever.js';
 import { SupabaseLegalRepository } from '../dist/storage/supabase-legal-repo.js';
+import { SupabaseGapRepository } from '../dist/storage/supabase-gap-repo.js';
 import {
   GroundedRagPipeline,
   createGapRecorderFromQueue,
+  createGapRecorderFromSupabase,
 } from '../dist/rag/pipeline.js';
 import { ModelRegistry } from '../dist/rag/model-registry.js';
 import { GeminiEmbeddingProvider } from '../dist/rag/gemini-embedding-provider.js';
@@ -21,6 +23,8 @@ import { ContractAuditorAgent } from '../dist/contract/contract-auditor-agent.js
 import { SupabaseContractVersionStore } from '../dist/contract/supabase-version-store.js';
 import { InMemoryContractVersionStore } from '../dist/contract/in-memory-version-store.js';
 import { createApiGateway } from '../dist/api/gateway-factory.js';
+import { CivicLawMcpHandler } from '../dist/mcp/civiclaw-mcp-handler.js';
+import { SupabaseContractPolicyProvider } from '../dist/contract/policy-provider.js';
 import { buildGatewaySecurityOptionsFromEnv } from '../dist/api/security-middleware.js';
 import { loadSearchSettingsFromSupabase } from '../dist/search/config-loader.js';
 import { readAllProcessedChunks } from './upload-chunks-to-supabase.mjs';
@@ -153,7 +157,18 @@ async function bootstrap() {
     inputRouter
   );
 
-  // 5. Khởi tạo Gateway Server (tích hợp Production Security Guard)
+  // 5. Khởi tạo CivicLaw Retrieval MCP Handler & Gateway Server (tích hợp Production Security Guard)
+  const policyProvider = new SupabaseContractPolicyProvider(supabase);
+  const mcpGapRecorder = supabase
+    ? createGapRecorderFromSupabase(new SupabaseGapRepository(supabase))
+    : gapRecorder;
+  const mcpHandler = new CivicLawMcpHandler({
+    searchEngine,
+    hybridRetriever: retriever,
+    policyProvider,
+    gapRecorder: mcpGapRecorder,
+  });
+
   const port = Number(process.env.PORT) || 3001;
   const security = buildGatewaySecurityOptionsFromEnv(process.env);
   const server = createApiGateway({
@@ -164,6 +179,7 @@ async function bootstrap() {
     versionStore,
     searchEngine,
     hybridRetriever: retriever,
+    mcpHandler,
     healthOptions: {
       llmConfigured: Boolean(process.env.GEMINI_API_KEY),
       getCircuitState: () => modelRegistry.getCircuitState('RAG_SYNTHESIS'),
@@ -186,6 +202,7 @@ async function bootstrap() {
   console.log(`   👉 Chat Streaming:  POST http://localhost:${activePort}/api/v1/chat/stream (SSE)`);
   console.log(`   👉 Contract Audit:  POST http://localhost:${activePort}/api/v1/contracts/audit`);
   console.log(`   👉 Search Law:      POST http://localhost:${activePort}/api/v1/search`);
+  console.log(`   👉 MCP Server:      POST http://localhost:${activePort}/mcp`);
   console.log('\nNhấn Ctrl+C để dừng server an toàn.\n');
 
   const shutdown = async () => {

@@ -1,0 +1,6 @@
+# Tasks 028: Lát Cắt Dọc CivicLaw Retrieval MCP Server
+
+- [x] **t1 (Lát 1 - Core MCP Handler & 5 Retrieval/Safety Tools):** Tạo `src/mcp/types.ts` và `src/mcp/civiclaw-mcp-handler.ts` bọc `search_legal_db`, `get_domain_overview`, `get_contract_audit_rules`, `verify_legal_citations`, `report_legal_gap` (0 Gemini LLM calls, tái sử dụng helper sẵn có). Kiểm thử unit test offline (`npm test`).
+- [x] **t2 (Lát 2 - Gateway `/mcp` Route & Security Guard):** Tạo `src/api/controllers/mcp-controller.ts`, đăng ký `POST /mcp` trong `scripts/start-gateway.mjs` (được bảo vệ bởi `x-api-key` từ Spec 026). Kiểm thử tích hợp HTTP + Auth (`401` khi thiếu key, `200` khi hợp lệ).
+- [x] **t3 (Lát 3 - WSL2 Stdio Bridge, Hermes Config & Skill):** Tạo `scripts/hermes-mcp-bridge.py` (auto-detect WSL Host IP + chuyển tiếp JSON-RPC tới `:3001/mcp`), cấu hình `mcp_servers.civiclaw` trong `~/.hermes/config.yaml` và Skill `civiclaw-legal-assistant` trong `~/.hermes/skills/`, khởi động lại Hermes Gateway trong WSL2 và xác nhận nạp đủ 5 tools.
+- [x] **t4 (Lát 4 - Full Verification & Code Review Gate):** Chạy `npm run build`, `npm test`, `npm run eval`, kiểm tra Code Review Gate (`PASS`), tích `[x]`, commit & push `origin/main`.

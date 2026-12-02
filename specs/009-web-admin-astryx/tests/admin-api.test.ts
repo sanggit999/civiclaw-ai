@@ -138,6 +138,7 @@ describe('Spec 009 - Web Admin API Client & Astryx Integration', () => {
     });
 
     it('Rà soát hợp đồng kiểm toán pháp lý với Agentic Auditor', async () => {
+      global.fetch = vi.fn().mockRejectedValue(new Error('Offline test'));
       const report = await auditContractDirect('Hợp đồng thuê nhà đặt cọc 10 triệu...', 'RENTAL');
       expect(report.overallRisk).toBeDefined();
       expect(typeof report.riskScore).toBe('number');
