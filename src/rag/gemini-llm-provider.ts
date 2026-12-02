@@ -115,6 +115,30 @@ export class GeminiLlmProvider implements ILlmProvider {
   }
 
   /**
+   * Gửi một yêu cầu HTTP đơn lẻ với AbortController timeout riêng biệt
+   */
+  private async fetchWithTimeout(
+    url: string,
+    requestBody: Record<string, any>
+  ): Promise<Response> {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), this.timeoutMs);
+    try {
+      return await this.fetchFn(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': this.apiKey, // Header xác thực chuẩn Enterprise Google API
+        },
+        body: JSON.stringify(requestBody),
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  /**
    * Sinh câu trả lời từ prompt qua Gemini REST API
    */
   async generate(prompt: string, options?: LlmGenerateOptions): Promise<LlmGenerateResult> {
@@ -151,38 +175,20 @@ export class GeminiLlmProvider implements ILlmProvider {
       };
     }
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), this.timeoutMs);
-
     let response: Response;
+    const canFallback = this.modelName !== this.fallbackModel;
     try {
-      response = await this.fetchFn(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': this.apiKey, // Header xác thực chuẩn Enterprise Google API
-        },
-        body: JSON.stringify(requestBody),
-        signal: controller.signal,
-      });
+      response = await this.fetchWithTimeout(url, requestBody);
 
-      // Nếu model chính gặp 429 (hết free quota theo model), 503 (quá tải) hoặc 404, tự động chuyển sang fallback model
+      // Nếu model chính gặp 429 (hết free quota theo model), 503 (quá tải) hoặc 404, tự động chuyển sang fallback model với timeout độc lập
       if (
         !response.ok &&
         (response.status === 429 || response.status === 503 || response.status === 404) &&
-        this.modelName !== this.fallbackModel
+        canFallback
       ) {
         console.warn(`[GeminiLlmProvider] Model ${this.modelName} trả về HTTP ${response.status}. Tự động chuyển đổi dự phòng sang ${this.fallbackModel}...`);
         const fallbackUrl = `${this.apiEndpoint}/${this.fallbackModel}:generateContent?key=${this.apiKey}`;
-        response = await this.fetchFn(fallbackUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': this.apiKey,
-          },
-          body: JSON.stringify(requestBody),
-          signal: controller.signal,
-        });
+        response = await this.fetchWithTimeout(fallbackUrl, requestBody);
       }
     } catch (err: any) {
       if (err?.name === 'AbortError') {
@@ -191,8 +197,6 @@ export class GeminiLlmProvider implements ILlmProvider {
       }
       this.recordTransientFailure();
       throw err;
-    } finally {
-      clearTimeout(timeoutId);
     }
 
     if (!response.ok) {

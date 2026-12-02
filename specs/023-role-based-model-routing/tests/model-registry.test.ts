@@ -204,4 +204,30 @@ describe('Spec 023: Role-Based Model Routing (ModelRegistry)', () => {
     expect(health.llm.embedding?.modelName).toBe('gemini-embedding-001');
     expect(health.llm.embedding?.dimensions).toBe(768);
   });
+
+  it('t2d: Fallback model dùng AbortSignal timeout độc lập khi primary trả về HTTP 503', async () => {
+    const signals: AbortSignal[] = [];
+    const fetchSpy = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      if (init?.signal) signals.push(init.signal);
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('gemini-3.8-flash')) {
+        return new Response('Overloaded', { status: 503 });
+      }
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: 'Fallback OK' }] } }],
+          usageMetadata: { totalTokenCount: 12 },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as unknown as typeof fetch;
+
+    const registry = new ModelRegistry({ apiKey: 'test-key', env: {}, fetchFn: fetchSpy });
+    const res = await registry.getProvider('RAG_SYNTHESIS').generate('Xin chào');
+    expect(res.text).toBe('Fallback OK');
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(signals).toHaveLength(2);
+    expect(signals[0]).not.toBe(signals[1]);
+    expect(registry.getCircuitState('RAG_SYNTHESIS').consecutiveFailures).toBe(0);
+  });
 });
