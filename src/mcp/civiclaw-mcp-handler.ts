@@ -395,7 +395,7 @@ export class CivicLawMcpHandler {
       }
       if (!dbSessionId) {
         const title = `[Hermes] ${query.slice(0, 72)}`;
-        const created = await this.deps.sessionStore.createSession(title, 'hermes-mcp');
+        const created = await this.deps.sessionStore.createSession(title);
         dbSessionId = created.id;
         if (this.externalSessionMap.size >= 500) {
           const oldest = this.externalSessionMap.keys().next().value;
