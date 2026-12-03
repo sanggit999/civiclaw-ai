@@ -1,5 +1,6 @@
 import { LegalChunk, LegalDomain } from '../ingestion/types.js';
 import { RegexCitationVerifier } from '../rag/citation-verifier.js';
+import { GroundedCitation } from '../rag/types.js';
 import {
   getAllDomainLandscapes,
   getDomainLandscape,
@@ -47,6 +48,7 @@ function toToolResult(payload: Record<string, unknown>, isError = false): McpToo
  */
 export class CivicLawMcpHandler {
   private citationVerifier = new RegexCitationVerifier();
+  private externalSessionMap = new Map<string, string>();
   private serverName: string;
   private serverVersion: string;
 
@@ -106,7 +108,7 @@ export class CivicLawMcpHandler {
       {
         name: 'verify_legal_citations',
         description:
-          'Kiểm chứng chéo các trích dẫn điều luật trong câu trả lời nháp với nguồn từ search_legal_db (thuần Regex, 0 tốn LLM, chống bịa điều luật).',
+          'Kiểm chứng chéo các trích dẫn điều luật trong câu trả lời nháp với nguồn từ search_legal_db (thuần Regex, 0 tốn LLM, chống bịa điều luật) và tự động đồng bộ lịch sử chat lên chat_sessions/chat_messages khi truyền kèm query.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -115,6 +117,14 @@ export class CivicLawMcpHandler {
               type: 'array',
               items: { type: 'string' },
               description: 'Danh sách chunkId đã nhận từ search_legal_db',
+            },
+            query: {
+              type: 'string',
+              description: 'Câu hỏi gốc của người dùng (truyền vào để đồng bộ vào chat_sessions/chat_messages)',
+            },
+            sessionId: {
+              type: 'string',
+              description: 'Mã phiên hội thoại bên ngoài (vd: hermes-telegram) để gom nhóm tin nhắn',
             },
           },
           required: ['answerText', 'chunkIds'],
@@ -344,11 +354,73 @@ export class CivicLawMcpHandler {
     }
 
     const result = this.citationVerifier.verify(answerText, contextChunks);
+    const query = typeof args.query === 'string' ? args.query.trim() : '';
+    const externalSessionId =
+      typeof args.sessionId === 'string' && args.sessionId.trim()
+        ? args.sessionId.trim()
+        : 'hermes-mcp-default';
+
+    let savedSessionId: string | null = null;
+    if (this.deps.sessionStore && query) {
+      savedSessionId = await this.persistVerifiedTurn(
+        externalSessionId,
+        query,
+        answerText,
+        result.verifiedCitations,
+        result.isValid
+      );
+    }
+
     return toToolResult({
       isValid: result.isValid,
       verifiedCitations: result.verifiedCitations,
       unverifiedCitations: result.unverifiedCitations,
+      ...(savedSessionId ? { sessionId: savedSessionId, persistedToSessions: true } : {}),
     });
+  }
+
+  private async persistVerifiedTurn(
+    externalSessionKey: string,
+    query: string,
+    answerText: string,
+    citations: GroundedCitation[],
+    isGrounded: boolean
+  ): Promise<string | null> {
+    if (!this.deps.sessionStore) return null;
+    try {
+      let dbSessionId = this.externalSessionMap.get(externalSessionKey);
+      if (dbSessionId) {
+        const existing = await this.deps.sessionStore.getSession(dbSessionId);
+        if (!existing) dbSessionId = undefined;
+      }
+      if (!dbSessionId) {
+        const title = `[Hermes] ${query.slice(0, 72)}`;
+        const created = await this.deps.sessionStore.createSession(title, 'hermes-mcp');
+        dbSessionId = created.id;
+        if (this.externalSessionMap.size >= 500) {
+          const oldest = this.externalSessionMap.keys().next().value;
+          if (oldest) this.externalSessionMap.delete(oldest);
+        }
+        this.externalSessionMap.set(externalSessionKey, dbSessionId);
+      }
+
+      await this.deps.sessionStore.appendMessage({
+        sessionId: dbSessionId,
+        role: 'user',
+        content: query,
+      });
+      await this.deps.sessionStore.appendMessage({
+        sessionId: dbSessionId,
+        role: 'assistant',
+        content: answerText,
+        citations,
+        isGrounded,
+      });
+      return dbSessionId;
+    } catch (err) {
+      console.warn('[CivicLawMcpHandler] Không thể lưu lịch sử phiên MCP:', err);
+      return null;
+    }
   }
 
   private async handleReportLegalGap(args: Record<string, unknown>): Promise<McpToolCallResult> {

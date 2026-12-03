@@ -5,6 +5,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { LegalChunk } from '../../../src/ingestion/types.js';
 import { LegalSearchEngine } from '../../../src/search/engine.js';
 import { DefaultContractPolicyProvider } from '../../../src/contract/policy-provider.js';
+import { InMemorySessionStore } from '../../../src/session/in-memory-session-store.js';
 import { CivicLawMcpHandler } from '../../../src/mcp/civiclaw-mcp-handler.js';
 import { createApiGateway } from '../../../src/api/gateway-factory.js';
 
@@ -30,10 +31,12 @@ describe('Spec 028: CivicLaw Retrieval MCP Server (0 LLM cho Hermes Agent)', () 
       updatedAt: new Date().toISOString(),
     }));
 
+    const sessionStore = new InMemorySessionStore();
     const handler = new CivicLawMcpHandler({
       searchEngine,
       policyProvider,
       gapRecorder: { recordQuery },
+      sessionStore,
     });
 
     // 1. Handshake & tools/list
@@ -91,8 +94,17 @@ describe('Spec 028: CivicLaw Retrieval MCP Server (0 LLM cho Hermes Agent)', () 
     const validCheck = await handler.callTool('verify_legal_citations', {
       answerText: `Căn cứ ${firstChunk.fullReference}, việc sử dụng đất phải đúng quy hoạch.`,
       chunkIds: [firstChunk.chunkId],
+      query: 'Nguyên tắc sử dụng đất theo Luật Đất đai 2024',
+      sessionId: 'hermes-telegram-test',
     });
     expect((validCheck.structuredContent as any).isValid).toBe(true);
+    expect((validCheck.structuredContent as any).persistedToSessions).toBe(true);
+    const savedSessionId = (validCheck.structuredContent as any).sessionId;
+    const savedMessages = await sessionStore.getRecentMessages(savedSessionId, 10);
+    expect(savedMessages).toHaveLength(2);
+    expect(savedMessages[0].role).toBe('user');
+    expect(savedMessages[1].role).toBe('assistant');
+    expect(savedMessages[1].isGrounded).toBe(true);
 
     const hallucinatedCheck = await handler.callTool('verify_legal_citations', {
       answerText: 'Theo Điều 999 Nghị định 999/2099/NĐ-CP thì không bị phạt.',

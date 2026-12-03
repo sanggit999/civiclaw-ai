@@ -167,6 +167,7 @@ async function bootstrap() {
     hybridRetriever: retriever,
     policyProvider,
     gapRecorder: mcpGapRecorder,
+    sessionStore,
   });
 
   const port = Number(process.env.PORT) || 3001;
