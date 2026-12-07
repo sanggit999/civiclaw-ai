@@ -2,6 +2,7 @@ import { SupabaseClient } from '@supabase/supabase-js';
 import {
   ChatMessage,
   ChatSession,
+  ChatSessionExternalMeta,
   ISessionStore,
   MessageRole,
 } from './types.js';
@@ -9,9 +10,23 @@ import {
 interface SupabaseSessionRow {
   id: string;
   user_id: string | null;
+  external_user_id?: string | null;
+  external_session_key?: string | null;
   title: string;
   created_at: string;
   updated_at: string;
+}
+
+function toChatSession(row: SupabaseSessionRow): ChatSession {
+  return {
+    id: row.id,
+    userId: row.user_id ?? undefined,
+    externalUserId: row.external_user_id ?? undefined,
+    externalSessionKey: row.external_session_key ?? undefined,
+    title: row.title,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
 }
 
 interface SupabaseMessageRow {
@@ -35,13 +50,25 @@ export class SupabaseSessionStore implements ISessionStore {
   /**
    * Tạo mới một phiên hội thoại trong bảng public.chat_sessions
    */
-  async createSession(title = 'Phiên tư vấn pháp luật', userId?: string): Promise<ChatSession> {
+  async createSession(
+    title = 'Phiên tư vấn pháp luật',
+    userId?: string,
+    externalMeta?: ChatSessionExternalMeta
+  ): Promise<ChatSession> {
+    const insertRow: Record<string, unknown> = {
+      title,
+      user_id: userId ?? null,
+    };
+    if (externalMeta?.externalUserId) {
+      insertRow.external_user_id = externalMeta.externalUserId;
+    }
+    if (externalMeta?.externalSessionKey) {
+      insertRow.external_session_key = externalMeta.externalSessionKey;
+    }
+
     const { data, error } = await this.client
       .from('chat_sessions')
-      .insert({
-        title,
-        user_id: userId ?? null,
-      })
+      .insert(insertRow)
       .select('*')
       .single();
 
@@ -49,14 +76,7 @@ export class SupabaseSessionStore implements ISessionStore {
       throw new Error(`Lỗi tạo chat_session: ${error?.message || 'Không có dữ liệu'}`);
     }
 
-    const row = data as SupabaseSessionRow;
-    return {
-      id: row.id,
-      userId: row.user_id ?? undefined,
-      title: row.title,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-    };
+    return toChatSession(data as SupabaseSessionRow);
   }
 
   /**
@@ -70,14 +90,27 @@ export class SupabaseSessionStore implements ISessionStore {
       .maybeSingle();
 
     if (error || !data) return null;
-    const row = data as SupabaseSessionRow;
-    return {
-      id: row.id,
-      userId: row.user_id ?? undefined,
-      title: row.title,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-    };
+    return toChatSession(data as SupabaseSessionRow);
+  }
+
+  /**
+   * Tìm lại phiên hội thoại bền vững theo (external_user_id, external_session_key)
+   */
+  async findSessionByExternalKey(
+    externalUserId: string,
+    externalSessionKey: string
+  ): Promise<ChatSession | null> {
+    const { data, error } = await this.client
+      .from('chat_sessions')
+      .select('*')
+      .eq('external_user_id', externalUserId)
+      .eq('external_session_key', externalSessionKey)
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error || !data) return null;
+    return toChatSession(data as SupabaseSessionRow);
   }
 
   /**

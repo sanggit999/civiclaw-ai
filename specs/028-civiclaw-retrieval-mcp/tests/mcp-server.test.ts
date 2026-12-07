@@ -53,14 +53,16 @@ describe('Spec 028: CivicLaw Retrieval MCP Server (0 LLM cho Hermes Agent)', () 
       method: 'tools/list',
     });
     const tools = (listRes?.result as any)?.tools || [];
-    expect(tools).toHaveLength(5);
-    expect(tools.map((t: any) => t.name)).toEqual([
-      'search_legal_db',
-      'get_domain_overview',
-      'get_contract_audit_rules',
-      'verify_legal_citations',
-      'report_legal_gap',
-    ]);
+    expect(tools.length).toBeGreaterThanOrEqual(5);
+    expect(tools.map((t: any) => t.name)).toEqual(
+      expect.arrayContaining([
+        'search_legal_db',
+        'get_domain_overview',
+        'get_contract_audit_rules',
+        'verify_legal_citations',
+        'report_legal_gap',
+      ])
+    );
 
     // 2. search_legal_db tìm được điều luật thật (0 Gemini LLM) & chặn Out-of-Scope
     const landSearch = await handler.callTool('search_legal_db', {
@@ -187,6 +189,6 @@ describe('Spec 028: CivicLaw Retrieval MCP Server (0 LLM cho Hermes Agent)', () 
       { jsonrpc: '2.0', id: 1, method: 'tools/list' }
     );
     expect(authed.statusCode).toBe(200);
-    expect(authed.body.result.tools).toHaveLength(5);
+    expect(authed.body.result.tools.length).toBeGreaterThanOrEqual(5);
   });
 });

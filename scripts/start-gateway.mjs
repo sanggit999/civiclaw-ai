@@ -16,6 +16,8 @@ import { ContextualRagPipeline } from '../dist/session/pipeline.js';
 import { CivicLawAgent } from '../dist/agent/civic-law-agent.js';
 import { SupabaseSessionStore } from '../dist/session/supabase-session-store.js';
 import { InMemorySessionStore } from '../dist/session/in-memory-session-store.js';
+import { SupabaseUserProfileStore } from '../dist/session/supabase-user-profile-store.js';
+import { InMemoryUserProfileStore } from '../dist/session/in-memory-user-profile-store.js';
 import { RuleAndLlmQueryCondenser } from '../dist/session/query-condenser.js';
 import { SinglePassLlmInputRouter } from '../dist/session/input-router.js';
 import { ContractLifecycleManager } from '../dist/contract/contract-lifecycle-manager.js';
@@ -162,12 +164,16 @@ async function bootstrap() {
   const mcpGapRecorder = supabase
     ? createGapRecorderFromSupabase(new SupabaseGapRepository(supabase))
     : gapRecorder;
+  const userProfileStore = supabase
+    ? new SupabaseUserProfileStore(supabase)
+    : new InMemoryUserProfileStore();
   const mcpHandler = new CivicLawMcpHandler({
     searchEngine,
     hybridRetriever: retriever,
     policyProvider,
     gapRecorder: mcpGapRecorder,
     sessionStore,
+    userProfileStore,
   });
 
   const port = Number(process.env.PORT) || 3001;
@@ -181,6 +187,7 @@ async function bootstrap() {
     searchEngine,
     hybridRetriever: retriever,
     mcpHandler,
+    userProfileStore,
     healthOptions: {
       llmConfigured: Boolean(process.env.GEMINI_API_KEY),
       getCircuitState: () => modelRegistry.getCircuitState('RAG_SYNTHESIS'),

@@ -10,6 +10,13 @@ import { ContractCategory } from '../contract/types.js';
 import { guessDomain } from '../search/gap-queue.js';
 import { normalizeDomain } from '../storage/types.js';
 import {
+  normalizeExternalUserId,
+  normalizeUserChannel,
+  resolveUserProfileConfig,
+  sanitizeAndAppendNote,
+  sanitizeAndMergeFacts,
+} from '../session/in-memory-user-profile-store.js';
+import {
   CivicLawMcpDependencies,
   DEFAULT_MCP_SEARCH_LIMIT,
   JsonRpcRequest,
@@ -124,7 +131,11 @@ export class CivicLawMcpHandler {
             },
             sessionId: {
               type: 'string',
-              description: 'Mã phiên hội thoại bên ngoài (vd: hermes-telegram) để gom nhóm tin nhắn',
+              description: 'Mã phiên hội thoại bên ngoài (vd: tg:1001:main) để gom nhóm tin nhắn',
+            },
+            telegramId: {
+              type: 'string',
+              description: 'Mã định danh người dùng Telegram để gắn phiên bền vững theo từng cá nhân',
             },
           },
           required: ['answerText', 'chunkIds'],
@@ -143,6 +154,65 @@ export class CivicLawMcpHandler {
             domain: { type: 'string', description: 'Mã lĩnh vực dự đoán (tùy chọn)' },
           },
           required: ['query'],
+        },
+      },
+      {
+        name: 'get_user_profile',
+        description:
+          'Lấy hồ sơ và bộ nhớ bối cảnh pháp lý dài hạn của đúng người dùng theo telegramId (cô lập tuyệt đối giữa các người dùng, 0 tốn Gemini LLM).',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            telegramId: {
+              type: 'string',
+              description: 'Mã định danh người dùng Telegram (bắt buộc, không dùng chung giữa các user)',
+            },
+            channel: {
+              type: 'string',
+              description: 'Kênh giao tiếp: telegram (mặc định), web, api',
+            },
+          },
+          required: ['telegramId'],
+        },
+      },
+      {
+        name: 'update_user_profile',
+        description:
+          'Cập nhật hoặc gộp có kiểm soát bối cảnh pháp lý dài hạn (preferredDomain, profileFacts, note) cho đúng người dùng theo telegramId (0 tốn Gemini LLM).',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            telegramId: {
+              type: 'string',
+              description: 'Mã định danh người dùng Telegram (bắt buộc)',
+            },
+            channel: {
+              type: 'string',
+              description: 'Kênh giao tiếp: telegram (mặc định), web, api',
+            },
+            displayName: { type: 'string', description: 'Tên hiển thị của công dân (tùy chọn)' },
+            preferredDomain: {
+              type: 'string',
+              description: 'Lĩnh vực pháp lý quan tâm gần đây: TRAFFIC, LABOR, SOCIAL_INSURANCE, HOUSING, CIVIL, LAND',
+            },
+            profileFacts: {
+              type: 'object',
+              description: 'Các thông tin bối cảnh dạng key-value (shallow merge)',
+            },
+            note: {
+              type: 'string',
+              description: 'Ghi chú ngắn về vấn đề pháp lý hiện tại',
+            },
+            replaceFacts: {
+              type: 'boolean',
+              description: 'Nếu true sẽ thay thế toàn bộ profileFacts cũ bằng dữ liệu mới',
+            },
+            clearFacts: {
+              type: 'boolean',
+              description: 'Nếu true sẽ xóa toàn bộ profileFacts cũ',
+            },
+          },
+          required: ['telegramId'],
         },
       },
     ];
@@ -218,6 +288,10 @@ export class CivicLawMcpHandler {
         return this.handleVerifyLegalCitations(args);
       case 'report_legal_gap':
         return this.handleReportLegalGap(args);
+      case 'get_user_profile':
+        return this.handleGetUserProfile(args);
+      case 'update_user_profile':
+        return this.handleUpdateUserProfile(args);
       default:
         return toToolResult({ error: `Unknown tool: ${name}` }, true);
     }
@@ -360,6 +434,19 @@ export class CivicLawMcpHandler {
         ? args.sessionId.trim()
         : 'hermes-mcp-default';
 
+    let externalUserId: string | undefined;
+    const rawUserId = args.telegramId ?? args.userId;
+    if (rawUserId !== undefined && rawUserId !== null && String(rawUserId).trim() !== '') {
+      try {
+        externalUserId = normalizeExternalUserId(rawUserId, this.deps.userProfileConfig);
+      } catch (err) {
+        return toToolResult(
+          { error: err instanceof Error ? err.message : 'telegramId không hợp lệ.' },
+          true
+        );
+      }
+    }
+
     let savedSessionId: string | null = null;
     if (this.deps.sessionStore && query) {
       savedSessionId = await this.persistVerifiedTurn(
@@ -367,7 +454,8 @@ export class CivicLawMcpHandler {
         query,
         answerText,
         result.verifiedCitations,
-        result.isValid
+        result.isValid,
+        externalUserId
       );
     }
 
@@ -384,25 +472,44 @@ export class CivicLawMcpHandler {
     query: string,
     answerText: string,
     citations: GroundedCitation[],
-    isGrounded: boolean
+    isGrounded: boolean,
+    externalUserId?: string
   ): Promise<string | null> {
     if (!this.deps.sessionStore) return null;
     try {
-      let dbSessionId = this.externalSessionMap.get(externalSessionKey);
+      const mapKey = externalUserId
+        ? `${externalUserId}:${externalSessionKey}`
+        : externalSessionKey;
+      let dbSessionId = this.externalSessionMap.get(mapKey);
       if (dbSessionId) {
         const existing = await this.deps.sessionStore.getSession(dbSessionId);
         if (!existing) dbSessionId = undefined;
       }
+      if (!dbSessionId && externalUserId && this.deps.sessionStore.findSessionByExternalKey) {
+        const recovered = await this.deps.sessionStore.findSessionByExternalKey(
+          externalUserId,
+          externalSessionKey
+        );
+        if (recovered) {
+          dbSessionId = recovered.id;
+        }
+      }
       if (!dbSessionId) {
         const title = `[Hermes] ${query.slice(0, 72)}`;
-        const created = await this.deps.sessionStore.createSession(title);
+        const created = await this.deps.sessionStore.createSession(
+          title,
+          undefined,
+          externalUserId
+            ? { externalUserId, externalSessionKey }
+            : undefined
+        );
         dbSessionId = created.id;
-        if (this.externalSessionMap.size >= 500) {
-          const oldest = this.externalSessionMap.keys().next().value;
-          if (oldest) this.externalSessionMap.delete(oldest);
-        }
-        this.externalSessionMap.set(externalSessionKey, dbSessionId);
       }
+      if (this.externalSessionMap.size >= 500) {
+        const oldest = this.externalSessionMap.keys().next().value;
+        if (oldest) this.externalSessionMap.delete(oldest);
+      }
+      this.externalSessionMap.set(mapKey, dbSessionId);
 
       await this.deps.sessionStore.appendMessage({
         sessionId: dbSessionId,
@@ -466,5 +573,104 @@ export class CivicLawMcpHandler {
       domainGuess,
       gapId: localGap?.id || null,
     });
+  }
+
+  private async handleGetUserProfile(args: Record<string, unknown>): Promise<McpToolCallResult> {
+    if (!this.deps.userProfileStore) {
+      return toToolResult(
+        { error: 'userProfileStore chưa được cấu hình trên CivicLawMcpHandler.' },
+        true
+      );
+    }
+
+    try {
+      const cfg = resolveUserProfileConfig(this.deps.userProfileConfig);
+      const externalUserId = normalizeExternalUserId(args.telegramId ?? args.userId, cfg);
+      const channel = normalizeUserChannel(args.channel, cfg);
+
+      const profile = await this.deps.userProfileStore.getProfile(externalUserId, channel);
+      if (!profile) {
+        return toToolResult({
+          found: false,
+          channel,
+          externalUserId,
+        });
+      }
+
+      let recentSessionTitle: string | undefined;
+      if (profile.lastSessionId && this.deps.sessionStore) {
+        const session = await this.deps.sessionStore.getSession(profile.lastSessionId);
+        if (session) {
+          recentSessionTitle = session.title;
+        }
+      }
+
+      return toToolResult({
+        found: true,
+        profile,
+        ...(recentSessionTitle ? { recentSessionTitle } : {}),
+      });
+    } catch (err) {
+      return toToolResult(
+        { error: err instanceof Error ? err.message : 'Không thể đọc hồ sơ người dùng.' },
+        true
+      );
+    }
+  }
+
+  private async handleUpdateUserProfile(args: Record<string, unknown>): Promise<McpToolCallResult> {
+    if (!this.deps.userProfileStore) {
+      return toToolResult(
+        { error: 'userProfileStore chưa được cấu hình trên CivicLawMcpHandler.' },
+        true
+      );
+    }
+
+    try {
+      const cfg = resolveUserProfileConfig(this.deps.userProfileConfig);
+      const externalUserId = normalizeExternalUserId(args.telegramId ?? args.userId, cfg);
+      const channel = normalizeUserChannel(args.channel, cfg);
+
+      const displayName =
+        typeof args.displayName === 'string' && args.displayName.trim()
+          ? args.displayName.trim()
+          : undefined;
+
+      let preferredDomain: string | undefined;
+      if (typeof args.preferredDomain === 'string' && args.preferredDomain.trim()) {
+        const normalized = normalizeDomain(args.preferredDomain);
+        preferredDomain = normalized === 'OTHER' ? args.preferredDomain.trim() : normalized;
+      }
+
+      // Kiểm tra hợp lệ đầu vào theo UserProfileConfig trước khi gọi store
+      const sanitizedFacts =
+        args.profileFacts !== undefined
+          ? sanitizeAndMergeFacts({}, args.profileFacts, {}, cfg)
+          : undefined;
+      if (args.note !== undefined) {
+        sanitizeAndAppendNote([], args.note, cfg);
+      }
+
+      const profile = await this.deps.userProfileStore.upsertProfile({
+        channel,
+        externalUserId,
+        displayName,
+        preferredDomain,
+        profileFacts: sanitizedFacts,
+        note: typeof args.note === 'string' ? args.note : undefined,
+        replaceFacts: args.replaceFacts === true,
+        clearFacts: args.clearFacts === true,
+      });
+
+      return toToolResult({
+        updated: true,
+        profile,
+      });
+    } catch (err) {
+      return toToolResult(
+        { error: err instanceof Error ? err.message : 'Không thể cập nhật hồ sơ người dùng.' },
+        true
+      );
+    }
   }
 }

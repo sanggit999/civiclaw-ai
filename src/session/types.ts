@@ -17,12 +17,19 @@ export interface ChatMessage {
   createdAt: string;
 }
 
+export interface ChatSessionExternalMeta {
+  externalUserId?: string;
+  externalSessionKey?: string;
+}
+
 /**
  * Cấu trúc thông tin một phiên tư vấn pháp lý
  */
 export interface ChatSession {
   id: string;
   userId?: string;
+  externalUserId?: string;
+  externalSessionKey?: string;
   title: string;
   createdAt: string;
   updatedAt: string;
@@ -32,8 +39,16 @@ export interface ChatSession {
  * Giao diện lưu trữ phiên hội thoại (In-memory & Supabase)
  */
 export interface ISessionStore {
-  createSession(title?: string, userId?: string): Promise<ChatSession>;
+  createSession(
+    title?: string,
+    userId?: string,
+    externalMeta?: ChatSessionExternalMeta
+  ): Promise<ChatSession>;
   getSession(sessionId: string): Promise<ChatSession | null>;
+  findSessionByExternalKey?(
+    externalUserId: string,
+    externalSessionKey: string
+  ): Promise<ChatSession | null>;
   getRecentMessages(sessionId: string, limit?: number): Promise<ChatMessage[]>;
   appendMessage(message: Omit<ChatMessage, 'id' | 'createdAt'>): Promise<ChatMessage>;
   deleteSession(sessionId: string): Promise<boolean>;
@@ -97,4 +112,83 @@ NHIỆM VỤ:
 2. Nếu câu hỏi mới nhất là một chủ đề hoàn toàn mới, hoặc bản thân nó đã độc lập và đầy đủ ý nghĩa:
    Hãy GIỮ NGUYÊN câu hỏi đó, TUYỆT ĐỐI KHÔNG ghép thêm từ khóa của chủ đề cũ.
 3. CHỈ TRẢ VỀ DUY NHẤT CÂU TRUY VẤN TÁI TẠO, không thêm bất kỳ lời chào hỏi hay giải thích nào.`,
+};
+
+/**
+ * Kênh giao tiếp của người dùng bên ngoài (Spec 029: Per-User Telegram Memory)
+ */
+export type UserChannel = 'telegram' | 'web' | 'api';
+
+/**
+ * Một ghi chú bối cảnh pháp lý theo thời gian của người dùng
+ */
+export interface UserMemoryNote {
+  text: string;
+  createdAt: string;
+}
+
+/**
+ * Hồ sơ & bộ nhớ dài hạn theo từng người dùng kênh ngoài
+ */
+export interface UserProfile {
+  id: string;
+  channel: UserChannel;
+  externalUserId: string;
+  displayName?: string;
+  preferredDomain?: string;
+  profileFacts: Record<string, string>;
+  memoryNotes: UserMemoryNote[];
+  lastSessionId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Dữ liệu đầu vào khi tạo mới hoặc cập nhật hồ sơ người dùng
+ */
+export interface UpdateUserProfileInput {
+  channel?: UserChannel;
+  externalUserId: string;
+  displayName?: string;
+  preferredDomain?: string;
+  profileFacts?: Record<string, string>;
+  note?: string;
+  replaceFacts?: boolean;
+  clearFacts?: boolean;
+  lastSessionId?: string;
+}
+
+/**
+ * Giao diện lưu trữ hồ sơ người dùng (In-memory & Supabase)
+ */
+export interface IUserProfileStore {
+  getProfile(externalUserId: string, channel?: UserChannel): Promise<UserProfile | null>;
+  upsertProfile(input: UpdateUserProfileInput): Promise<UserProfile>;
+  deleteProfile(externalUserId: string, channel?: UserChannel): Promise<boolean>;
+}
+
+/**
+ * Cấu hình giới hạn bộ nhớ hồ sơ người dùng (Anti-Hardcode)
+ */
+export interface UserProfileConfig {
+  readonly defaultChannel?: UserChannel;
+  readonly maxExternalUserIdLength?: number;
+  readonly maxFactsPerUser?: number;
+  readonly maxFactKeyLength?: number;
+  readonly maxFactValueLength?: number;
+  readonly maxNotesPerUser?: number;
+  readonly maxNoteLength?: number;
+}
+
+/**
+ * Giá trị mặc định an toàn cho cấu hình hồ sơ người dùng
+ */
+export const DEFAULT_USER_PROFILE_CONFIG: Required<UserProfileConfig> = {
+  defaultChannel: 'telegram',
+  maxExternalUserIdLength: 128,
+  maxFactsPerUser: 20,
+  maxFactKeyLength: 48,
+  maxFactValueLength: 240,
+  maxNotesPerUser: 15,
+  maxNoteLength: 300,
 };

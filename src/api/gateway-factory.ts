@@ -8,6 +8,7 @@ import { SearchController } from './controllers/search-controller.js';
 import { McpController } from './controllers/mcp-controller.js';
 import { CivicLawMcpHandler } from '../mcp/civiclaw-mcp-handler.js';
 import { IContextualRagPipeline } from '../session/pipeline.js';
+import { IUserProfileStore } from '../session/types.js';
 import { ContractLifecycleManager } from '../contract/contract-lifecycle-manager.js';
 import { IContractVersionStore } from '../contract/version-types.js';
 import { LegalSearchEngine } from '../search/engine.js';
@@ -23,6 +24,7 @@ export interface GatewayDependencies {
   searchEngine?: LegalSearchEngine;
   hybridRetriever?: HybridLegalRetriever;
   mcpHandler?: CivicLawMcpHandler;
+  userProfileStore?: IUserProfileStore;
   healthOptions?: HealthControllerOptions;
 }
 

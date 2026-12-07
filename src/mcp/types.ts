@@ -2,7 +2,7 @@ import { LegalSearchEngine } from '../search/engine.js';
 import { HybridLegalRetriever } from '../search/hybrid-retriever.js';
 import { IContractPolicyProvider } from '../contract/policy-types.js';
 import { IGapRecorder } from '../rag/types.js';
-import { ISessionStore } from '../session/types.js';
+import { ISessionStore, IUserProfileStore, UserProfileConfig } from '../session/types.js';
 
 export const MCP_PROTOCOL_VERSION = '2024-11-05';
 export const DEFAULT_MCP_SEARCH_LIMIT = 5;
@@ -53,6 +53,8 @@ export interface CivicLawMcpDependencies {
   policyProvider: IContractPolicyProvider;
   gapRecorder?: IGapRecorder;
   sessionStore?: ISessionStore;
+  userProfileStore?: IUserProfileStore;
+  userProfileConfig?: UserProfileConfig;
   serverName?: string;
   serverVersion?: string;
 }
