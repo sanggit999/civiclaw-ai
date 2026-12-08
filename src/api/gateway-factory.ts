@@ -14,6 +14,7 @@ import { ContractLifecycleManager } from '../contract/contract-lifecycle-manager
 import { IContractVersionStore } from '../contract/version-types.js';
 import { LegalSearchEngine } from '../search/engine.js';
 import { HybridLegalRetriever } from '../search/hybrid-retriever.js';
+import { LoadedSearchSettings } from '../search/types.js';
 import { GatewayConfig } from './types.js';
 
 export interface GatewayDependencies {
@@ -27,6 +28,7 @@ export interface GatewayDependencies {
   mcpHandler?: CivicLawMcpHandler;
   userProfileStore?: IUserProfileStore;
   cacheStore?: ICacheStore;
+  onConfigReloaded?: (settings: LoadedSearchSettings) => void;
   healthOptions?: HealthControllerOptions;
 }
 
@@ -69,7 +71,8 @@ export function createApiGateway(deps?: GatewayDependencies): ApiGatewayServer {
       deps.searchEngine,
       deps?.supabaseClient,
       undefined,
-      deps?.hybridRetriever
+      deps?.hybridRetriever,
+      deps?.onConfigReloaded
     );
     router.register('POST', '/api/v1/search', (req, res) => searchController.handleSearch(req, res));
     router.register('GET', '/api/v1/domains', (req, res) => searchController.handleListDomains(req, res));

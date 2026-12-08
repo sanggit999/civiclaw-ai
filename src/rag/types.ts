@@ -37,6 +37,7 @@ export interface LlmGenerateOptions {
 export interface LlmGenerateResult {
   text: string;
   tokensUsed?: number;
+  finishReason?: string;
 }
 
 /**

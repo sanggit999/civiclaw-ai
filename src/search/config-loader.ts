@@ -10,6 +10,9 @@ export interface SupabaseFromLike {
   };
 }
 
+export const MIN_LLM_MAX_OUTPUT_TOKENS = 256;
+export const MAX_LLM_MAX_OUTPUT_TOKENS = 32768;
+
 const WEIGHT_KEYS: Array<keyof SearchScoringWeights> = [
   'keyword',
   'unigram',
@@ -71,6 +74,7 @@ export async function loadSearchSettingsFromSupabase(
     const config: LoadedSearchSettings['config'] = {};
     let stopWords: Set<string> | undefined;
     let chatPersona: Partial<ConversationPersona> | undefined;
+    let llmMaxOutputTokens: number | undefined;
     const loadedKeys: string[] = [];
 
     for (const rawRow of data) {
@@ -117,10 +121,22 @@ export async function loadSearchSettingsFromSupabase(
           }
           break;
         }
+        case 'llm_max_output_tokens': {
+          if (
+            typeof row.value === 'number' &&
+            Number.isInteger(row.value) &&
+            row.value >= MIN_LLM_MAX_OUTPUT_TOKENS &&
+            row.value <= MAX_LLM_MAX_OUTPUT_TOKENS
+          ) {
+            llmMaxOutputTokens = row.value;
+            loadedKeys.push('llm_max_output_tokens');
+          }
+          break;
+        }
       }
     }
 
-    return { config, stopWords, chatPersona, loadedKeys };
+    return { config, stopWords, chatPersona, llmMaxOutputTokens, loadedKeys };
   } catch {
     return { config: {}, loadedKeys: [] };
   }

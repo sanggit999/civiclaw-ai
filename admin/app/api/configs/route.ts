@@ -4,6 +4,9 @@ import { getSupabaseServerClient } from '@/lib/supabase-server';
 const DEFAULT_GATEWAY_URL = 'http://localhost:3001';
 const CONFIG_RELOAD_TIMEOUT_MS = 2000;
 
+const MIN_LLM_MAX_OUTPUT_TOKENS = 256;
+const MAX_LLM_MAX_OUTPUT_TOKENS = 32768;
+
 const ALLOWED_CONFIG_KEYS = new Set([
   'search_weights',
   'hybrid_search_weights',
@@ -11,6 +14,7 @@ const ALLOWED_CONFIG_KEYS = new Set([
   'min_query_length',
   'stop_words',
   'stop_words_vietnamese',
+  'llm_max_output_tokens',
 ]);
 
 function validateConfigEntry(key: string, value: unknown): string | null {
@@ -28,6 +32,18 @@ function validateConfigEntry(key: string, value: unknown): string | null {
   if (key === 'min_query_length') {
     if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 50) {
       return 'min_query_length phải là số nguyên từ 1 đến 50.';
+    }
+    return null;
+  }
+
+  if (key === 'llm_max_output_tokens') {
+    if (
+      typeof value !== 'number' ||
+      !Number.isInteger(value) ||
+      value < MIN_LLM_MAX_OUTPUT_TOKENS ||
+      value > MAX_LLM_MAX_OUTPUT_TOKENS
+    ) {
+      return `llm_max_output_tokens phải là số nguyên từ ${MIN_LLM_MAX_OUTPUT_TOKENS} đến ${MAX_LLM_MAX_OUTPUT_TOKENS}.`;
     }
     return null;
   }

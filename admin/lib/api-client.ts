@@ -1257,6 +1257,11 @@ export async function streamChatMessage(
           if (done) {
             const tail = decoder.decode();
             if (tail) buffer += tail;
+            const remainingFrames = buffer.split(/\r?\n\r?\n/);
+            for (const frame of remainingFrames) {
+              if (frame.trim()) handleEvent(frame);
+            }
+            buffer = '';
             break;
           }
           buffer += decoder.decode(value, { stream: true });
@@ -1266,16 +1271,29 @@ export async function streamChatMessage(
             if (frame.trim()) handleEvent(frame);
           }
         }
-        if (buffer.trim()) handleEvent(buffer);
       } finally {
         reader.releaseLock();
+      }
+
+      if (typeof donePayload.answer === 'string' && donePayload.answer) {
+        if (
+          donePayload.answer.length > accumulatedAnswer.length &&
+          donePayload.answer.startsWith(accumulatedAnswer)
+        ) {
+          const missingTail = donePayload.answer.slice(accumulatedAnswer.length);
+          accumulatedAnswer = donePayload.answer;
+          onToken(missingTail);
+        } else if (!accumulatedAnswer) {
+          accumulatedAnswer = donePayload.answer;
+          onToken(donePayload.answer);
+        }
       }
 
       return {
         sessionId: donePayload.sessionId || request.sessionId || `session-${Date.now()}`,
         query,
         standaloneQuery: donePayload.standaloneQuery || standaloneQuery,
-        answer: accumulatedAnswer || donePayload.answer || '',
+        answer: donePayload.answer || accumulatedAnswer || '',
         citations: latestCitations,
         isGrounded: donePayload.isGrounded ?? latestCitations.length > 0,
         confidenceScore: donePayload.confidenceScore ?? (latestCitations.length > 0 ? 0.95 : 0.7),

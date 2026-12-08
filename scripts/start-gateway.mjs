@@ -82,6 +82,9 @@ async function bootstrap() {
   const routerLlm = modelRegistry.getProvider('ROUTER_REWRITE');
   const synthesisLlm = modelRegistry.getProvider('RAG_SYNTHESIS');
   const auditorLlm = modelRegistry.getProvider('CONTRACT_AUDITOR');
+  if (searchSettings.llmMaxOutputTokens !== undefined) {
+    synthesisLlm.setDefaultMaxOutputTokens(searchSettings.llmMaxOutputTokens);
+  }
   const roleStates = modelRegistry.getAllCircuitStates();
   const embeddingMeta = modelRegistry.getEmbeddingConfig();
 
@@ -195,6 +198,11 @@ async function bootstrap() {
     mcpHandler,
     userProfileStore,
     cacheStore,
+    onConfigReloaded: (settings) => {
+      if (settings.llmMaxOutputTokens !== undefined) {
+        synthesisLlm.setDefaultMaxOutputTokens(settings.llmMaxOutputTokens);
+      }
+    },
     healthOptions: {
       llmConfigured: Boolean(process.env.GEMINI_API_KEY),
       getCircuitState: () => modelRegistry.getCircuitState('RAG_SYNTHESIS'),

@@ -1,4 +1,8 @@
 import { ILlmProvider, LlmGenerateOptions, LlmGenerateResult } from './types.js';
+import {
+  MIN_LLM_MAX_OUTPUT_TOKENS,
+  MAX_LLM_MAX_OUTPUT_TOKENS,
+} from '../search/config-loader.js';
 
 export type LlmCircuitState = 'CLOSED' | 'OPEN' | 'HALF_OPEN';
 
@@ -19,6 +23,7 @@ export interface GeminiConfig {
   fetchFn?: typeof fetch;
   circuitFailureThreshold?: number;
   circuitCooldownMs?: number;
+  defaultMaxOutputTokens?: number;
   nowFn?: () => number;
 }
 
@@ -29,7 +34,22 @@ export const DEFAULT_GEMINI_CONFIG = {
   timeoutMs: 20000, // 20 giây timeout để bảo đảm trải nghiệm người dùng
   circuitFailureThreshold: 3,
   circuitCooldownMs: 30000,
+  defaultMaxOutputTokens: 4096,
 };
+
+/**
+ * Dọn sạch dấu "[" mở dở ở cuối câu trả lời khi LLM bị cắt cụt (ví dụ MAX_TOKENS)
+ * để tránh hiển thị chuỗi vỡ "...của [" ra giao diện.
+ */
+export function sanitizeDanglingBracket(text: string): string {
+  const lastOpen = text.lastIndexOf('[');
+  if (lastOpen === -1) return text;
+  const lastClose = text.lastIndexOf(']');
+  if (lastOpen > lastClose) {
+    return text.slice(0, lastOpen).trimEnd();
+  }
+  return text;
+}
 
 const TRANSIENT_HTTP_STATUSES = new Set([429, 502, 503, 504]);
 
@@ -46,6 +66,7 @@ export class GeminiLlmProvider implements ILlmProvider {
   private fetchFn: typeof fetch;
   private circuitFailureThreshold: number;
   private circuitCooldownMs: number;
+  private defaultMaxOutputTokens: number;
   private nowFn: () => number;
   private consecutiveFailures = 0;
   private circuitOpenedAt: number | null = null;
@@ -65,7 +86,24 @@ export class GeminiLlmProvider implements ILlmProvider {
     this.circuitFailureThreshold =
       config?.circuitFailureThreshold ?? DEFAULT_GEMINI_CONFIG.circuitFailureThreshold;
     this.circuitCooldownMs = config?.circuitCooldownMs ?? DEFAULT_GEMINI_CONFIG.circuitCooldownMs;
+    this.defaultMaxOutputTokens = DEFAULT_GEMINI_CONFIG.defaultMaxOutputTokens;
+    if (config?.defaultMaxOutputTokens !== undefined) {
+      this.setDefaultMaxOutputTokens(config.defaultMaxOutputTokens);
+    }
     this.nowFn = config?.nowFn || (() => Date.now());
+  }
+
+  /**
+   * Cập nhật động defaultMaxOutputTokens từ system_configs (kiểm tra 256..32768).
+   */
+  setDefaultMaxOutputTokens(tokens: number): void {
+    if (
+      Number.isInteger(tokens) &&
+      tokens >= MIN_LLM_MAX_OUTPUT_TOKENS &&
+      tokens <= MAX_LLM_MAX_OUTPUT_TOKENS
+    ) {
+      this.defaultMaxOutputTokens = tokens;
+    }
   }
 
   /**
@@ -165,7 +203,7 @@ export class GeminiLlmProvider implements ILlmProvider {
       ],
       generationConfig: {
         temperature: options?.temperature ?? 0.2, // Nhiệt độ thấp để tăng tính tất định, giảm ảo giác
-        maxOutputTokens: options?.maxOutputTokens ?? 2048,
+        maxOutputTokens: options?.maxOutputTokens ?? this.defaultMaxOutputTokens,
       },
     };
 
@@ -210,12 +248,18 @@ export class GeminiLlmProvider implements ILlmProvider {
     this.resetCircuit();
     const data = (await response.json()) as any;
     const candidate = data?.candidates?.[0];
-    const text = candidate?.content?.parts?.[0]?.text || '';
+    const finishReason: string | undefined = candidate?.finishReason;
+    const rawText: string = candidate?.content?.parts?.[0]?.text || '';
+    const text =
+      finishReason === 'MAX_TOKENS' || rawText.lastIndexOf('[') > rawText.lastIndexOf(']')
+        ? sanitizeDanglingBracket(rawText)
+        : rawText;
     const tokensUsed = data?.usageMetadata?.totalTokenCount;
 
     return {
       text,
       tokensUsed,
+      finishReason,
     };
   }
 }

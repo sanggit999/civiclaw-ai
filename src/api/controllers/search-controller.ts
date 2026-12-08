@@ -9,7 +9,7 @@ import {
   toSafePositiveInt,
 } from '../../search/engine.js';
 import { HybridLegalRetriever } from '../../search/hybrid-retriever.js';
-import { SearchMode } from '../../search/types.js';
+import { LoadedSearchSettings, SearchMode } from '../../search/types.js';
 import { SupabaseLegalRepository } from '../../storage/supabase-legal-repo.js';
 import { parseJsonBody, sendError, sendJson } from '../types.js';
 
@@ -31,16 +31,19 @@ export class SearchController {
   private configLoaderClient?: SupabaseFromLike;
   private adminSecret?: string;
   private hybridRetriever?: HybridLegalRetriever;
+  private onConfigReloaded?: (settings: LoadedSearchSettings) => void;
 
   constructor(
     private searchEngine: LegalSearchEngine,
     supabaseClient?: SupabaseClient | SupabaseFromLike,
     adminSecret?: string,
-    hybridRetriever?: HybridLegalRetriever
+    hybridRetriever?: HybridLegalRetriever,
+    onConfigReloaded?: (settings: LoadedSearchSettings) => void
   ) {
     this.configLoaderClient = supabaseClient;
     this.adminSecret = adminSecret ?? process.env.GATEWAY_ADMIN_SECRET;
     this.hybridRetriever = hybridRetriever;
+    this.onConfigReloaded = onConfigReloaded;
     if (supabaseClient && typeof (supabaseClient as SupabaseClient).rpc === 'function') {
       this.legalRepo = new SupabaseLegalRepository(supabaseClient as SupabaseClient);
     }
@@ -217,6 +220,7 @@ export class SearchController {
       const loaded = await loadSearchSettingsFromSupabase(this.configLoaderClient);
       if (loaded.loadedKeys.length > 0) {
         this.searchEngine.updateConfig(loaded.config, loaded.stopWords);
+        this.onConfigReloaded?.(loaded);
       }
 
       sendJson(res, 200, {
@@ -226,6 +230,9 @@ export class SearchController {
           loadedKeys: loaded.loadedKeys,
           config: this.searchEngine.getConfig(),
           stopWordsCount: this.searchEngine.getStopWordsCount(),
+          ...(loaded.llmMaxOutputTokens !== undefined
+            ? { llmMaxOutputTokens: loaded.llmMaxOutputTokens }
+            : {}),
         },
       });
     } catch (err: unknown) {

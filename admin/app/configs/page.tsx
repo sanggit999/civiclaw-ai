@@ -24,6 +24,7 @@ const DEFAULT_CONFIG_FORM = {
   citationDocBonus: '0.15',
   confidenceThreshold: '0.65',
   minQueryLength: '3',
+  llmMaxOutputTokens: '4096',
   stopWords: [
     'là', 'và', 'hoặc', 'thì', 'mà', 'của', 'ở', 'tại', 'trong', 'khi',
     'bị', 'được', 'cho', 'về', 'này', 'đó', 'gì', 'bao', 'nhiêu', 'mấy',
@@ -47,6 +48,7 @@ export default function SystemConfigsPage() {
   const [citationDocBonus, setCitationDocBonus] = useState(DEFAULT_CONFIG_FORM.citationDocBonus);
   const [confidenceThreshold, setConfidenceThreshold] = useState(DEFAULT_CONFIG_FORM.confidenceThreshold);
   const [minQueryLength, setMinQueryLength] = useState(DEFAULT_CONFIG_FORM.minQueryLength);
+  const [llmMaxOutputTokens, setLlmMaxOutputTokens] = useState(DEFAULT_CONFIG_FORM.llmMaxOutputTokens);
   const [stopWords, setStopWords] = useState<string[]>(DEFAULT_CONFIG_FORM.stopWords);
   const [newStopWord, setNewStopWord] = useState('');
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
@@ -75,6 +77,11 @@ export default function SystemConfigsPage() {
       const minLenCfg = configs.find((c) => c.key === 'min_query_length');
       if (minLenCfg && typeof minLenCfg.value === 'number') {
         setMinQueryLength(String(minLenCfg.value));
+      }
+
+      const maxTokensCfg = configs.find((c) => c.key === 'llm_max_output_tokens');
+      if (maxTokensCfg && typeof maxTokensCfg.value === 'number') {
+        setLlmMaxOutputTokens(String(maxTokensCfg.value));
       }
 
       const stopWordsCfg = configs.find(
@@ -114,6 +121,7 @@ export default function SystemConfigsPage() {
     const doc = parseNonNegativeNumber(citationDocBonus);
     const thresh = parseNonNegativeNumber(confidenceThreshold);
     const minLen = Number(minQueryLength.trim());
+    const maxTokens = Number(llmMaxOutputTokens.trim());
 
     if (kw === null || uni === null || bi === null || art === null || doc === null) {
       setErrorMessage('Các trọng số tìm kiếm phải là số không âm hợp lệ (chấp nhận >= 0).');
@@ -125,6 +133,10 @@ export default function SystemConfigsPage() {
     }
     if (!Number.isInteger(minLen) || minLen < 1 || minLen > 50) {
       setErrorMessage('Độ dài tối thiểu (`min_query_length`) phải là số nguyên từ 1 đến 50.');
+      return;
+    }
+    if (!Number.isInteger(maxTokens) || maxTokens < 256 || maxTokens > 32768) {
+      setErrorMessage('Giới hạn token đầu ra (`llm_max_output_tokens`) phải là số nguyên từ 256 đến 32768.');
       return;
     }
     if (stopWords.length === 0) {
@@ -144,6 +156,7 @@ export default function SystemConfigsPage() {
         }),
         updateSystemConfig('confidence_threshold', thresh),
         updateSystemConfig('min_query_length', minLen),
+        updateSystemConfig('llm_max_output_tokens', maxTokens),
         updateSystemConfig('stop_words', stopWords),
       ]);
 
@@ -172,6 +185,7 @@ export default function SystemConfigsPage() {
     setCitationDocBonus(DEFAULT_CONFIG_FORM.citationDocBonus);
     setConfidenceThreshold(DEFAULT_CONFIG_FORM.confidenceThreshold);
     setMinQueryLength(DEFAULT_CONFIG_FORM.minQueryLength);
+    setLlmMaxOutputTokens(DEFAULT_CONFIG_FORM.llmMaxOutputTokens);
     setStopWords(DEFAULT_CONFIG_FORM.stopWords);
     setSavedMessage(null);
     setErrorMessage(null);
@@ -309,6 +323,14 @@ export default function SystemConfigsPage() {
                 description="Số ký tự tối thiểu để chạy tìm kiếm (mặc định: 3)"
                 value={minQueryLength}
                 onChange={setMinQueryLength}
+              />
+            </StackItem>
+            <StackItem size="fill">
+              <TextInput
+                label="Giới hạn Token đầu ra LLM (`llm_max_output_tokens`)"
+                description="Số token tối đa Gemini trả về mỗi lượt (256–32768, mặc định: 4096)"
+                value={llmMaxOutputTokens}
+                onChange={setLlmMaxOutputTokens}
               />
             </StackItem>
           </HStack>

@@ -75,6 +75,7 @@ export interface LoadedSearchSettings {
   config: LoadedSearchConfig;
   stopWords?: Set<string>;
   chatPersona?: Partial<ConversationPersona>;
+  llmMaxOutputTokens?: number;
   loadedKeys: string[];
 }
 

@@ -105,6 +105,7 @@ export class ChatController {
         sessionId: result.sessionId,
         standaloneQuery: result.standaloneQuery,
         isCondensed: result.isCondensed,
+        answer: result.answer,
         isGrounded: result.isGrounded,
         confidenceScore: result.confidenceScore,
         domain: result.domain,
