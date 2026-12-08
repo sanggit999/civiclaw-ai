@@ -740,7 +740,8 @@ export async function fetchSystemConfigs(): Promise<SystemConfigItem[]> {
  */
 export async function updateSystemConfig(
   key: string,
-  value: Record<string, unknown> | number | string | boolean | string[] | unknown[]
+  value: Record<string, unknown> | number | string | boolean | string[] | unknown[],
+  options?: { skipReload?: boolean }
 ): Promise<{ success: boolean; key: string; value: unknown; gatewayReloaded?: boolean; errorMessage?: string }> {
   if (typeof window === 'undefined' && typeof globalThis.fetch !== 'function') {
     return { success: true, key, value };
@@ -751,6 +752,7 @@ export async function updateSystemConfig(
       {
         key,
         value,
+        ...(options?.skipReload !== undefined ? { skipReload: options.skipReload } : {}),
       }
     );
   } catch (err: unknown) {

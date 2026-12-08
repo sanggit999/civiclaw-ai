@@ -9,7 +9,7 @@ import { McpController } from './controllers/mcp-controller.js';
 import { CivicLawMcpHandler } from '../mcp/civiclaw-mcp-handler.js';
 import { IContextualRagPipeline } from '../session/pipeline.js';
 import { IUserProfileStore } from '../session/types.js';
-import { ICacheStore } from '../cache/types.js';
+import { ICacheStore, RagCacheConfig } from '../cache/types.js';
 import { ContractLifecycleManager } from '../contract/contract-lifecycle-manager.js';
 import { IContractVersionStore } from '../contract/version-types.js';
 import { LegalSearchEngine } from '../search/engine.js';
@@ -28,6 +28,7 @@ export interface GatewayDependencies {
   mcpHandler?: CivicLawMcpHandler;
   userProfileStore?: IUserProfileStore;
   cacheStore?: ICacheStore;
+  cacheConfig?: Required<RagCacheConfig>;
   onConfigReloaded?: (settings: LoadedSearchSettings) => void;
   healthOptions?: HealthControllerOptions;
 }
@@ -72,7 +73,8 @@ export function createApiGateway(deps?: GatewayDependencies): ApiGatewayServer {
       deps?.supabaseClient,
       undefined,
       deps?.hybridRetriever,
-      deps?.onConfigReloaded
+      deps?.onConfigReloaded,
+      deps?.cacheConfig
     );
     router.register('POST', '/api/v1/search', (req, res) => searchController.handleSearch(req, res));
     router.register('GET', '/api/v1/domains', (req, res) => searchController.handleListDomains(req, res));

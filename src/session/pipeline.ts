@@ -58,6 +58,13 @@ export class ContextualRagPipeline implements IContextualRagPipeline {
     this.inputRouter = inputRouter;
   }
 
+  /**
+   * Cập nhật nóng xưng hô mặc định khi /configs reload
+   */
+  setDefaultPersona(persona?: Partial<ConversationPersona>): void {
+    this.defaultPersona = persona;
+  }
+
   private async saveAndReturnDirectSocialReply(
     effectiveSessionId: string,
     query: string,

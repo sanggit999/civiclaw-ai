@@ -6,6 +6,7 @@ const CONFIG_RELOAD_TIMEOUT_MS = 2000;
 
 const MIN_LLM_MAX_OUTPUT_TOKENS = 256;
 const MAX_LLM_MAX_OUTPUT_TOKENS = 32768;
+const MAX_PRONOUN_LENGTH = 20;
 
 const ALLOWED_CONFIG_KEYS = new Set([
   'search_weights',
@@ -15,6 +16,16 @@ const ALLOWED_CONFIG_KEYS = new Set([
   'stop_words',
   'stop_words_vietnamese',
   'llm_max_output_tokens',
+  'chat_persona',
+  'contract_policy_labor',
+  'contract_policy_rental',
+  'contract_policy_civil',
+]);
+
+const CONTRACT_POLICY_KEYS = new Set([
+  'contract_policy_labor',
+  'contract_policy_rental',
+  'contract_policy_civil',
 ]);
 
 function validateConfigEntry(key: string, value: unknown): string | null {
@@ -55,6 +66,52 @@ function validateConfigEntry(key: string, value: unknown): string | null {
       value.some((w) => typeof w !== 'string' || !w.trim())
     ) {
       return `${key} phải là mảng các chuỗi từ dừng không rỗng.`;
+    }
+    return null;
+  }
+
+  if (key === 'chat_persona') {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+      return 'chat_persona phải là object chứa assistantPronoun và userPronoun.';
+    }
+    const rec = value as Record<string, unknown>;
+    const asst = typeof rec.assistantPronoun === 'string' ? rec.assistantPronoun.trim() : '';
+    const usr = typeof rec.userPronoun === 'string' ? rec.userPronoun.trim() : '';
+    if (!asst || !usr || asst.length > MAX_PRONOUN_LENGTH || usr.length > MAX_PRONOUN_LENGTH) {
+      return `assistantPronoun và userPronoun phải là chuỗi không rỗng (tối đa ${MAX_PRONOUN_LENGTH} ký tự).`;
+    }
+    return null;
+  }
+
+  if (CONTRACT_POLICY_KEYS.has(key)) {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+      return `${key} phải là object ContractPolicy hợp lệ.`;
+    }
+    const rec = value as Record<string, unknown>;
+    if (typeof rec.title !== 'string' || !rec.title.trim()) {
+      return `${key}.title phải là chuỗi không rỗng.`;
+    }
+    if (!Array.isArray(rec.limits)) {
+      return `${key}.limits phải là mảng.`;
+    }
+    for (const lim of rec.limits) {
+      if (
+        typeof lim !== 'object' ||
+        lim === null ||
+        typeof (lim as Record<string, unknown>).metric !== 'string' ||
+        !(lim as Record<string, unknown>).metric ||
+        typeof (lim as Record<string, unknown>).threshold !== 'number' ||
+        !Number.isFinite((lim as Record<string, unknown>).threshold) ||
+        ((lim as Record<string, unknown>).threshold as number) < 0
+      ) {
+        return `${key}.limits chứa phần tử không hợp lệ (cần metric và threshold >= 0).`;
+      }
+    }
+    if (rec.prohibitions !== undefined && !Array.isArray(rec.prohibitions)) {
+      return `${key}.prohibitions phải là mảng.`;
+    }
+    if (rec.mandatoryClauses !== undefined && !Array.isArray(rec.mandatoryClauses)) {
+      return `${key}.mandatoryClauses phải là mảng.`;
     }
     return null;
   }
@@ -119,7 +176,7 @@ export async function PUT(request: Request) {
 
   try {
     const body = await request.json();
-    const { key, value } = body ?? {};
+    const { key, value, skipReload } = body ?? {};
 
     if (typeof key !== 'string' || !key.trim() || value === undefined) {
       return NextResponse.json({ error: 'Thiếu key hoặc value' }, { status: 400 });
@@ -151,9 +208,9 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: writeRes.error.message }, { status: 500 });
     }
 
-    // Best-effort hot-reload cấu hình trên Gateway nếu đang chạy
+    // Best-effort hot-reload cấu hình trên Gateway nếu đang chạy (trừ khi skipReload === true)
     let gatewayReloaded = false;
-    const reloadUrl = resolveGatewayReloadUrl();
+    const reloadUrl = skipReload === true ? null : resolveGatewayReloadUrl();
     if (reloadUrl) {
       const headers: Record<string, string> = {};
       if (process.env.GATEWAY_ADMIN_SECRET) {

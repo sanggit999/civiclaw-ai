@@ -25,6 +25,8 @@ const DEFAULT_CONFIG_FORM = {
   confidenceThreshold: '0.65',
   minQueryLength: '3',
   llmMaxOutputTokens: '4096',
+  assistantPronoun: 'Mình',
+  userPronoun: 'Bạn',
   stopWords: [
     'là', 'và', 'hoặc', 'thì', 'mà', 'của', 'ở', 'tại', 'trong', 'khi',
     'bị', 'được', 'cho', 'về', 'này', 'đó', 'gì', 'bao', 'nhiêu', 'mấy',
@@ -49,6 +51,11 @@ export default function SystemConfigsPage() {
   const [confidenceThreshold, setConfidenceThreshold] = useState(DEFAULT_CONFIG_FORM.confidenceThreshold);
   const [minQueryLength, setMinQueryLength] = useState(DEFAULT_CONFIG_FORM.minQueryLength);
   const [llmMaxOutputTokens, setLlmMaxOutputTokens] = useState(DEFAULT_CONFIG_FORM.llmMaxOutputTokens);
+  const [assistantPronoun, setAssistantPronoun] = useState(DEFAULT_CONFIG_FORM.assistantPronoun);
+  const [userPronoun, setUserPronoun] = useState(DEFAULT_CONFIG_FORM.userPronoun);
+  const [policyLaborJson, setPolicyLaborJson] = useState('');
+  const [policyRentalJson, setPolicyRentalJson] = useState('');
+  const [policyCivilJson, setPolicyCivilJson] = useState('');
   const [stopWords, setStopWords] = useState<string[]>(DEFAULT_CONFIG_FORM.stopWords);
   const [newStopWord, setNewStopWord] = useState('');
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
@@ -83,6 +90,24 @@ export default function SystemConfigsPage() {
       if (maxTokensCfg && typeof maxTokensCfg.value === 'number') {
         setLlmMaxOutputTokens(String(maxTokensCfg.value));
       }
+
+      const personaCfg = configs.find((c) => c.key === 'chat_persona');
+      if (personaCfg && typeof personaCfg.value === 'object' && personaCfg.value !== null) {
+        const p = personaCfg.value as Record<string, unknown>;
+        if (typeof p.assistantPronoun === 'string' && p.assistantPronoun.trim()) {
+          setAssistantPronoun(p.assistantPronoun.trim());
+        }
+        if (typeof p.userPronoun === 'string' && p.userPronoun.trim()) {
+          setUserPronoun(p.userPronoun.trim());
+        }
+      }
+
+      const laborCfg = configs.find((c) => c.key === 'contract_policy_labor');
+      if (laborCfg && laborCfg.value) setPolicyLaborJson(JSON.stringify(laborCfg.value, null, 2));
+      const rentalCfg = configs.find((c) => c.key === 'contract_policy_rental');
+      if (rentalCfg && rentalCfg.value) setPolicyRentalJson(JSON.stringify(rentalCfg.value, null, 2));
+      const civilCfg = configs.find((c) => c.key === 'contract_policy_civil');
+      if (civilCfg && civilCfg.value) setPolicyCivilJson(JSON.stringify(civilCfg.value, null, 2));
 
       const stopWordsCfg = configs.find(
         (c) => c.key === 'stop_words' || c.key === 'stop_words_vietnamese'
@@ -144,21 +169,60 @@ export default function SystemConfigsPage() {
       return;
     }
 
-    setSaving(true);
-    try {
-      const results = await Promise.all([
-        updateSystemConfig('search_weights', {
+    const cleanAsst = assistantPronoun.trim();
+    const cleanUser = userPronoun.trim();
+    if (!cleanAsst || !cleanUser || cleanAsst.length > 20 || cleanUser.length > 20) {
+      setErrorMessage('Xưng hô (`chat_persona`) phải là chuỗi không rỗng, tối đa 20 ký tự.');
+      return;
+    }
+
+    const entries: Array<{
+      key: string;
+      value: Record<string, unknown> | number | string | boolean | string[] | unknown[];
+    }> = [
+      {
+        key: 'search_weights',
+        value: {
           keyword: kw,
           unigram: uni,
           bigram: bi,
           citationArticleBonus: art,
           citationDocBonus: doc,
-        }),
-        updateSystemConfig('confidence_threshold', thresh),
-        updateSystemConfig('min_query_length', minLen),
-        updateSystemConfig('llm_max_output_tokens', maxTokens),
-        updateSystemConfig('stop_words', stopWords),
-      ]);
+        },
+      },
+      { key: 'confidence_threshold', value: thresh },
+      { key: 'min_query_length', value: minLen },
+      { key: 'llm_max_output_tokens', value: maxTokens },
+      { key: 'stop_words', value: stopWords },
+      { key: 'chat_persona', value: { assistantPronoun: cleanAsst, userPronoun: cleanUser } },
+    ];
+
+    for (const [key, rawJson] of [
+      ['contract_policy_labor', policyLaborJson],
+      ['contract_policy_rental', policyRentalJson],
+      ['contract_policy_civil', policyCivilJson],
+    ] as const) {
+      if (rawJson.trim()) {
+        try {
+          const parsed = JSON.parse(rawJson);
+          entries.push({ key, value: parsed });
+        } catch {
+          setErrorMessage(`JSON của ${key} không hợp lệ.`);
+          return;
+        }
+      }
+    }
+
+    setSaving(true);
+    try {
+      const headResults = await Promise.all(
+        entries.slice(0, -1).map((e) => updateSystemConfig(e.key, e.value, { skipReload: true }))
+      );
+      const lastEntry = entries[entries.length - 1];
+      const lastResult = await updateSystemConfig(lastEntry.key, lastEntry.value, {
+        skipReload: false,
+      });
+      const results = [...headResults, lastResult];
 
       const failed = results.find((r) => !r.success);
       if (failed) {
@@ -186,6 +250,8 @@ export default function SystemConfigsPage() {
     setConfidenceThreshold(DEFAULT_CONFIG_FORM.confidenceThreshold);
     setMinQueryLength(DEFAULT_CONFIG_FORM.minQueryLength);
     setLlmMaxOutputTokens(DEFAULT_CONFIG_FORM.llmMaxOutputTokens);
+    setAssistantPronoun(DEFAULT_CONFIG_FORM.assistantPronoun);
+    setUserPronoun(DEFAULT_CONFIG_FORM.userPronoun);
     setStopWords(DEFAULT_CONFIG_FORM.stopWords);
     setSavedMessage(null);
     setErrorMessage(null);
@@ -380,6 +446,96 @@ export default function SystemConfigsPage() {
             </StackItem>
             <Button label="Thêm từ dừng" variant="secondary" size="md" onClick={handleAddStopWord} />
           </HStack>
+        </VStack>
+      </Card>
+
+      {/* Card 4: Xưng hô mặc định (chat_persona) */}
+      <Card
+        padding={4}
+        style={{
+          backgroundColor: '#131B2E',
+          border: '1px solid rgba(255, 255, 255, 0.08)',
+          borderRadius: '10px',
+        }}
+      >
+        <VStack gap={3}>
+          <HStack gap={2} vAlign="center">
+            <StackItem size="fill">
+              <Heading level={3} style={{ fontSize: '16px', fontWeight: 600, color: '#F8FAFC', margin: 0 }}>
+                4. Xưng Hô Mặc Định Chatbot (`chat_persona`)
+              </Heading>
+            </StackItem>
+            <Badge label="Persona" variant="blue" />
+          </HStack>
+          <HStack gap={4} wrap="wrap">
+            <StackItem size="fill">
+              <TextInput
+                label="Đại từ trợ lý (`assistantPronoun`)"
+                description="Mặc định: Mình"
+                value={assistantPronoun}
+                onChange={setAssistantPronoun}
+              />
+            </StackItem>
+            <StackItem size="fill">
+              <TextInput
+                label="Đại từ người dùng (`userPronoun`)"
+                description="Mặc định: Bạn"
+                value={userPronoun}
+                onChange={setUserPronoun}
+              />
+            </StackItem>
+          </HStack>
+        </VStack>
+      </Card>
+
+      {/* Card 5: Chính sách Kiểm toán Hợp đồng (contract_policy_*) */}
+      <Card
+        padding={4}
+        style={{
+          backgroundColor: '#131B2E',
+          border: '1px solid rgba(255, 255, 255, 0.08)',
+          borderRadius: '10px',
+        }}
+      >
+        <VStack gap={3}>
+          <HStack gap={2} vAlign="center">
+            <StackItem size="fill">
+              <Heading level={3} style={{ fontSize: '16px', fontWeight: 600, color: '#F8FAFC', margin: 0 }}>
+                5. Chính Sách Kiểm Toán Hợp Đồng (`contract_policy_*` JSON)
+              </Heading>
+            </StackItem>
+            <Badge label="Contract Auditor" variant="teal" />
+          </HStack>
+          <Text type="supporting" style={{ fontSize: '13px', color: '#94A3B8' }}>
+            Chỉnh sửa JSON chính sách (bỏ trống nếu giữ nguyên hoặc chưa seed).
+          </Text>
+          {[
+            ['contract_policy_labor', policyLaborJson, setPolicyLaborJson],
+            ['contract_policy_rental', policyRentalJson, setPolicyRentalJson],
+            ['contract_policy_civil', policyCivilJson, setPolicyCivilJson],
+          ].map(([label, val, setter]) => (
+            <VStack key={label as string} gap={1}>
+              <Text type="supporting" style={{ fontSize: '12px', color: '#CBD5E1', fontWeight: 600 }}>
+                {label as string}
+              </Text>
+              <textarea
+                value={val as string}
+                onChange={(e) => (setter as (v: string) => void)(e.target.value)}
+                rows={4}
+                placeholder={`{ "title": "...", "limits": [] }`}
+                style={{
+                  width: '100%',
+                  backgroundColor: '#0B1120',
+                  color: '#E2E8F0',
+                  border: '1px solid rgba(255, 255, 255, 0.12)',
+                  borderRadius: '6px',
+                  padding: '8px',
+                  fontFamily: 'monospace',
+                  fontSize: '12px',
+                }}
+              />
+            </VStack>
+          ))}
         </VStack>
       </Card>
 

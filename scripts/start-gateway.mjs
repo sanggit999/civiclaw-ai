@@ -30,6 +30,7 @@ import { SupabaseContractPolicyProvider } from '../dist/contract/policy-provider
 import { buildGatewaySecurityOptionsFromEnv } from '../dist/api/security-middleware.js';
 import { loadSearchSettingsFromSupabase } from '../dist/search/config-loader.js';
 import { createCacheStoreFromEnv } from '../dist/cache/upstash-redis-cache-store.js';
+import { resolveRagCacheConfig } from '../dist/cache/types.js';
 import { readAllProcessedChunks } from './upload-chunks-to-supabase.mjs';
 
 async function bootstrap() {
@@ -88,7 +89,8 @@ async function bootstrap() {
   const roleStates = modelRegistry.getAllCircuitStates();
   const embeddingMeta = modelRegistry.getEmbeddingConfig();
 
-  const cacheStore = createCacheStoreFromEnv();
+  const sharedCacheConfig = resolveRagCacheConfig();
+  const cacheStore = createCacheStoreFromEnv(sharedCacheConfig);
   const legalRepo = supabase ? new SupabaseLegalRepository(supabase) : undefined;
   const embeddingProvider = process.env.GEMINI_API_KEY
     ? new GeminiEmbeddingProvider({
@@ -96,6 +98,7 @@ async function bootstrap() {
         modelName: embeddingMeta.modelName,
         dimensions: embeddingMeta.dimensions,
         cacheStore,
+        cacheConfig: sharedCacheConfig,
       })
     : undefined;
 
@@ -134,7 +137,8 @@ async function bootstrap() {
     synthesisLlm,
     citationVerifier,
     undefined,
-    cacheStore
+    cacheStore,
+    sharedCacheConfig
   );
   const condenser = new RuleAndLlmQueryCondenser(routerLlm);
 
@@ -183,6 +187,7 @@ async function bootstrap() {
     sessionStore,
     userProfileStore,
     cacheStore,
+    cacheConfig: sharedCacheConfig,
   });
 
   const port = Number(process.env.PORT) || 3001;
@@ -198,9 +203,13 @@ async function bootstrap() {
     mcpHandler,
     userProfileStore,
     cacheStore,
+    cacheConfig: sharedCacheConfig,
     onConfigReloaded: (settings) => {
       if (settings.llmMaxOutputTokens !== undefined) {
         synthesisLlm.setDefaultMaxOutputTokens(settings.llmMaxOutputTokens);
+      }
+      if (settings.chatPersona) {
+        contextualPipeline.setDefaultPersona(settings.chatPersona);
       }
     },
     healthOptions: {

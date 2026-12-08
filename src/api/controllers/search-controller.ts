@@ -10,6 +10,7 @@ import {
 } from '../../search/engine.js';
 import { HybridLegalRetriever } from '../../search/hybrid-retriever.js';
 import { LoadedSearchSettings, SearchMode } from '../../search/types.js';
+import { bumpCorpusVersion, RagCacheConfig } from '../../cache/types.js';
 import { SupabaseLegalRepository } from '../../storage/supabase-legal-repo.js';
 import { parseJsonBody, sendError, sendJson } from '../types.js';
 
@@ -32,18 +33,21 @@ export class SearchController {
   private adminSecret?: string;
   private hybridRetriever?: HybridLegalRetriever;
   private onConfigReloaded?: (settings: LoadedSearchSettings) => void;
+  private cacheConfig?: Required<RagCacheConfig>;
 
   constructor(
     private searchEngine: LegalSearchEngine,
     supabaseClient?: SupabaseClient | SupabaseFromLike,
     adminSecret?: string,
     hybridRetriever?: HybridLegalRetriever,
-    onConfigReloaded?: (settings: LoadedSearchSettings) => void
+    onConfigReloaded?: (settings: LoadedSearchSettings) => void,
+    cacheConfig?: Required<RagCacheConfig>
   ) {
     this.configLoaderClient = supabaseClient;
     this.adminSecret = adminSecret ?? process.env.GATEWAY_ADMIN_SECRET;
     this.hybridRetriever = hybridRetriever;
     this.onConfigReloaded = onConfigReloaded;
+    this.cacheConfig = cacheConfig;
     if (supabaseClient && typeof (supabaseClient as SupabaseClient).rpc === 'function') {
       this.legalRepo = new SupabaseLegalRepository(supabaseClient as SupabaseClient);
     }
@@ -220,6 +224,9 @@ export class SearchController {
       const loaded = await loadSearchSettingsFromSupabase(this.configLoaderClient);
       if (loaded.loadedKeys.length > 0) {
         this.searchEngine.updateConfig(loaded.config, loaded.stopWords);
+        if (this.cacheConfig) {
+          bumpCorpusVersion(this.cacheConfig);
+        }
         this.onConfigReloaded?.(loaded);
       }
 
@@ -230,6 +237,7 @@ export class SearchController {
           loadedKeys: loaded.loadedKeys,
           config: this.searchEngine.getConfig(),
           stopWordsCount: this.searchEngine.getStopWordsCount(),
+          ...(this.cacheConfig ? { cacheCorpusVersion: this.cacheConfig.corpusVersion } : {}),
           ...(loaded.llmMaxOutputTokens !== undefined
             ? { llmMaxOutputTokens: loaded.llmMaxOutputTokens }
             : {}),

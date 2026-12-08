@@ -34,9 +34,30 @@ export interface UpstashRedisConfig {
   fetchFn?: typeof fetch;
 }
 
+let reloadVersionSeq = 0;
+
+export function isResolvedRagCacheConfig(
+  config?: RagCacheConfig
+): config is Required<RagCacheConfig> {
+  if (!config) return false;
+  return (
+    typeof config.enabled === 'boolean' &&
+    typeof config.keyPrefix === 'string' &&
+    typeof config.corpusVersion === 'string' &&
+    typeof config.embeddingTtlSeconds === 'number' &&
+    typeof config.searchTtlSeconds === 'number' &&
+    typeof config.answerTtlSeconds === 'number' &&
+    typeof config.timeoutMs === 'number' &&
+    typeof config.maxInMemoryEntries === 'number'
+  );
+}
+
 export function resolveRagCacheConfig(
   config?: RagCacheConfig
 ): Required<RagCacheConfig> {
+  if (isResolvedRagCacheConfig(config)) {
+    return config;
+  }
   return {
     ...DEFAULT_RAG_CACHE_CONFIG,
     ...config,
@@ -45,4 +66,12 @@ export function resolveRagCacheConfig(
       process.env.RAG_CACHE_CORPUS_VERSION ||
       DEFAULT_RAG_CACHE_CONFIG.corpusVersion,
   };
+}
+
+export function bumpCorpusVersion(config: { corpusVersion: string }): string {
+  const base =
+    (config.corpusVersion || DEFAULT_RAG_CACHE_CONFIG.corpusVersion).split('-r')[0] ||
+    DEFAULT_RAG_CACHE_CONFIG.corpusVersion;
+  config.corpusVersion = `${base}-r${Date.now()}-${++reloadVersionSeq}`;
+  return config.corpusVersion;
 }
