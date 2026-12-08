@@ -1,3 +1,10 @@
+import {
+  ICacheStore,
+  RagCacheConfig,
+  resolveRagCacheConfig,
+} from '../cache/types.js';
+import { buildEmbeddingCacheKey } from '../cache/cache-key.js';
+
 export interface EmbeddingItem {
   text: string;
   title?: string;
@@ -29,6 +36,8 @@ export interface GeminiEmbeddingConfig {
   maxRetries?: number;
   retryBaseDelayMs?: number;
   fetchFn?: typeof fetch;
+  cacheStore?: ICacheStore;
+  cacheConfig?: RagCacheConfig;
 }
 
 export const DEFAULT_EMBEDDING_PROVIDER_CONFIG = {
@@ -81,6 +90,8 @@ export class GeminiEmbeddingProvider implements IEmbeddingProvider {
   private maxRetries: number;
   private retryBaseDelayMs: number;
   private fetchFn: typeof fetch;
+  private cacheStore?: ICacheStore;
+  private cacheConfig: Required<RagCacheConfig>;
   private queryCache = new Map<string, number[]>();
   private cacheHits = 0;
   private cacheMisses = 0;
@@ -112,6 +123,8 @@ export class GeminiEmbeddingProvider implements IEmbeddingProvider {
     this.retryBaseDelayMs =
       config?.retryBaseDelayMs ?? DEFAULT_EMBEDDING_PROVIDER_CONFIG.retryBaseDelayMs;
     this.fetchFn = config?.fetchFn || globalThis.fetch;
+    this.cacheStore = config?.cacheStore;
+    this.cacheConfig = resolveRagCacheConfig(config?.cacheConfig);
   }
 
   getStats(): EmbeddingProviderStats {
@@ -216,6 +229,25 @@ export class GeminiEmbeddingProvider implements IEmbeddingProvider {
       return [...cached];
     }
 
+    const canUseExternalCache =
+      Boolean(this.cacheStore?.isReady()) && this.cacheConfig.enabled;
+    const externalCacheKey = canUseExternalCache
+      ? buildEmbeddingCacheKey(clean, this.cacheConfig)
+      : '';
+
+    if (canUseExternalCache) {
+      try {
+        const externalCached = await this.cacheStore!.get<number[]>(externalCacheKey);
+        if (Array.isArray(externalCached) && externalCached.length === this.dimensions) {
+          this.cacheHits++;
+          this.queryCache.set(cacheKey, externalCached);
+          return [...externalCached];
+        }
+      } catch (err) {
+        console.warn('[GeminiEmbeddingProvider] External cache get failed (Fail-Open):', err);
+      }
+    }
+
     this.cacheMisses++;
     const data = await this.postWithRetry('embedContent', {
       model: `models/${this.modelName}`,
@@ -238,6 +270,18 @@ export class GeminiEmbeddingProvider implements IEmbeddingProvider {
         }
       }
       this.queryCache.set(cacheKey, normalized);
+    }
+
+    if (canUseExternalCache) {
+      try {
+        await this.cacheStore!.set(
+          externalCacheKey,
+          normalized,
+          this.cacheConfig.embeddingTtlSeconds
+        );
+      } catch (err) {
+        console.warn('[GeminiEmbeddingProvider] External cache set failed (Fail-Open):', err);
+      }
     }
 
     return [...normalized];

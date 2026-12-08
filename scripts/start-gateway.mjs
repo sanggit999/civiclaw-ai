@@ -29,6 +29,7 @@ import { CivicLawMcpHandler } from '../dist/mcp/civiclaw-mcp-handler.js';
 import { SupabaseContractPolicyProvider } from '../dist/contract/policy-provider.js';
 import { buildGatewaySecurityOptionsFromEnv } from '../dist/api/security-middleware.js';
 import { loadSearchSettingsFromSupabase } from '../dist/search/config-loader.js';
+import { createCacheStoreFromEnv } from '../dist/cache/upstash-redis-cache-store.js';
 import { readAllProcessedChunks } from './upload-chunks-to-supabase.mjs';
 
 async function bootstrap() {
@@ -84,12 +85,14 @@ async function bootstrap() {
   const roleStates = modelRegistry.getAllCircuitStates();
   const embeddingMeta = modelRegistry.getEmbeddingConfig();
 
+  const cacheStore = createCacheStoreFromEnv();
   const legalRepo = supabase ? new SupabaseLegalRepository(supabase) : undefined;
   const embeddingProvider = process.env.GEMINI_API_KEY
     ? new GeminiEmbeddingProvider({
         apiKey: process.env.GEMINI_API_KEY,
         modelName: embeddingMeta.modelName,
         dimensions: embeddingMeta.dimensions,
+        cacheStore,
       })
     : undefined;
 
@@ -126,7 +129,9 @@ async function bootstrap() {
     retriever,
     gapRecorder,
     synthesisLlm,
-    citationVerifier
+    citationVerifier,
+    undefined,
+    cacheStore
   );
   const condenser = new RuleAndLlmQueryCondenser(routerLlm);
 
@@ -174,6 +179,7 @@ async function bootstrap() {
     gapRecorder: mcpGapRecorder,
     sessionStore,
     userProfileStore,
+    cacheStore,
   });
 
   const port = Number(process.env.PORT) || 3001;
@@ -188,6 +194,7 @@ async function bootstrap() {
     hybridRetriever: retriever,
     mcpHandler,
     userProfileStore,
+    cacheStore,
     healthOptions: {
       llmConfigured: Boolean(process.env.GEMINI_API_KEY),
       getCircuitState: () => modelRegistry.getCircuitState('RAG_SYNTHESIS'),

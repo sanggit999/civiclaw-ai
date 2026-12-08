@@ -19,6 +19,8 @@ import { KnowledgeGapQueue } from '../search/gap-queue.js';
 import { ExtendedDomain } from '../search/types.js';
 import { SupabaseLegalRepository } from '../storage/supabase-legal-repo.js';
 import { SupabaseGapRepository } from '../storage/supabase-gap-repo.js';
+import { ICacheStore, RagCacheConfig, resolveRagCacheConfig } from '../cache/types.js';
+import { buildRagAnswerCacheKey } from '../cache/cache-key.js';
 
 /**
  * Pipeline RAG Pháp lý có kiểm chứng dẫn nguồn (GroundedRagPipeline)
@@ -29,24 +31,49 @@ import { SupabaseGapRepository } from '../storage/supabase-gap-repo.js';
  */
 export class GroundedRagPipeline implements IRagPipeline {
   private config: RagPipelineConfig;
+  private cacheConfig: Required<RagCacheConfig>;
 
   constructor(
     private retriever: ILegalRetriever,
     private gapRecorder: IGapRecorder,
     private llmProvider: ILlmProvider,
     private citationVerifier: ICitationVerifier,
-    customConfig?: Partial<RagPipelineConfig>
+    customConfig?: Partial<RagPipelineConfig>,
+    private cacheStore?: ICacheStore,
+    cacheConfig?: RagCacheConfig
   ) {
     this.config = {
       ...DEFAULT_RAG_CONFIG,
       ...customConfig,
     };
+    this.cacheConfig = resolveRagCacheConfig(cacheConfig);
   }
 
   /**
    * Xử lý truy vấn hỏi đáp pháp lý từ người dùng
    */
   async query(request: RagQueryRequest): Promise<RagQueryResponse> {
+    const isStateless =
+      !request.persona &&
+      !request.rawUserQuery &&
+      (!request.history || request.history.length === 0);
+    const canUseCache =
+      Boolean(this.cacheStore?.isReady()) && this.cacheConfig.enabled && isStateless;
+    const cacheKey = canUseCache
+      ? buildRagAnswerCacheKey(request.query, request.domain, this.cacheConfig)
+      : '';
+
+    if (canUseCache) {
+      try {
+        const cached = await this.cacheStore!.get<RagQueryResponse>(cacheKey);
+        if (cached) {
+          return { ...cached, fromCache: true };
+        }
+      } catch (err) {
+        console.warn('[GroundedRagPipeline] Cache get failed (Fail-Open):', err);
+      }
+    }
+
     const threshold = request.confidenceThreshold ?? this.config.defaultConfidenceThreshold;
     const topK = request.topK ?? this.config.defaultTopK;
 
@@ -144,7 +171,7 @@ export class GroundedRagPipeline implements IRagPipeline {
         }
       : this.citationVerifier.verify(llmText, contextChunks);
 
-    return {
+    const response: RagQueryResponse = {
       answer: llmText,
       isGrounded: verification.isValid,
       confidenceScore: topScore,
@@ -157,6 +184,16 @@ export class GroundedRagPipeline implements IRagPipeline {
           ? verification.unverifiedCitations
           : undefined,
     };
+
+    if (canUseCache && response.isGrounded && !response.degradedMode) {
+      try {
+        await this.cacheStore!.set(cacheKey, response, this.cacheConfig.answerTtlSeconds);
+      } catch (err) {
+        console.warn('[GroundedRagPipeline] Cache set failed (Fail-Open):', err);
+      }
+    }
+
+    return response;
   }
 
   /**

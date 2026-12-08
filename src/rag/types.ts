@@ -79,6 +79,7 @@ export interface RagQueryResponse {
   fallbackTriggered: boolean;
   unverifiedCitations?: string[];
   degradedMode?: boolean; // true nếu LLM gặp sự cố và hệ thống fallback sang trích xuất trực tiếp DB
+  fromCache?: boolean;
   metadata?: Record<string, unknown>;
 }
 

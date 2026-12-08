@@ -16,6 +16,8 @@ import {
   sanitizeAndAppendNote,
   sanitizeAndMergeFacts,
 } from '../session/in-memory-user-profile-store.js';
+import { resolveRagCacheConfig } from '../cache/types.js';
+import { buildSearchCacheKey } from '../cache/cache-key.js';
 import {
   CivicLawMcpDependencies,
   DEFAULT_MCP_SEARCH_LIMIT,
@@ -321,6 +323,26 @@ export class CivicLawMcpHandler {
         ? (args.domain.trim().toUpperCase() as LegalDomain)
         : undefined;
 
+    const cacheCfg = resolveRagCacheConfig(this.deps.cacheConfig);
+    const canUseCache = Boolean(this.deps.cacheStore?.isReady()) && cacheCfg.enabled;
+    const cacheKey = canUseCache
+      ? buildSearchCacheKey(query, domain, limit, cacheCfg)
+      : '';
+
+    if (canUseCache) {
+      try {
+        const cached = await this.deps.cacheStore!.get<Record<string, unknown>>(cacheKey);
+        if (cached) {
+          return toToolResult({ ...cached, fromCache: true });
+        }
+      } catch (err) {
+        console.warn('[CivicLawMcpHandler] Search cache get failed (Fail-Open):', err);
+      }
+    }
+
+    let payload: Record<string, unknown>;
+    let itemCount = 0;
+
     if (this.deps.hybridRetriever) {
       const res = await this.deps.hybridRetriever.search(query, { domain, limit });
       const items = res.results.slice(0, limit).map((r) => ({
@@ -332,38 +354,50 @@ export class CivicLawMcpHandler {
         content: r.chunk.content,
         score: Number(r.score.toFixed(4)),
       }));
-      return toToolResult({
+      itemCount = items.length;
+      payload = {
         isFound: items.length > 0 && !res.queryTooShort,
         outOfScope: false,
         retrievalMode: res.retrievalMode || 'hybrid_pgvector',
         topScore: Number(res.topScore.toFixed(4)),
         chunks: items,
+      };
+    } else {
+      const res = this.deps.searchEngine.search({
+        text: query,
+        domain,
+        limit,
+        skipGapLogging: true,
       });
+      const items = res.results.slice(0, limit).map((r) => ({
+        chunkId: r.chunk.id,
+        docNumber: r.chunk.docNumber,
+        domain: r.chunk.domain,
+        article: r.chunk.article,
+        fullReference: r.chunk.fullReference,
+        content: r.chunk.content,
+        score: Number(r.score.toFixed(4)),
+      }));
+      itemCount = items.length;
+      payload = {
+        isFound: res.isFound,
+        outOfScope: false,
+        retrievalMode: 'lexical',
+        topScore: Number(res.topScore.toFixed(4)),
+        message: res.message,
+        chunks: items,
+      };
     }
 
-    const res = this.deps.searchEngine.search({
-      text: query,
-      domain,
-      limit,
-      skipGapLogging: true,
-    });
-    const items = res.results.slice(0, limit).map((r) => ({
-      chunkId: r.chunk.id,
-      docNumber: r.chunk.docNumber,
-      domain: r.chunk.domain,
-      article: r.chunk.article,
-      fullReference: r.chunk.fullReference,
-      content: r.chunk.content,
-      score: Number(r.score.toFixed(4)),
-    }));
-    return toToolResult({
-      isFound: res.isFound,
-      outOfScope: false,
-      retrievalMode: 'lexical',
-      topScore: Number(res.topScore.toFixed(4)),
-      message: res.message,
-      chunks: items,
-    });
+    if (canUseCache && itemCount > 0) {
+      try {
+        await this.deps.cacheStore!.set(cacheKey, payload, cacheCfg.searchTtlSeconds);
+      } catch (err) {
+        console.warn('[CivicLawMcpHandler] Search cache set failed (Fail-Open):', err);
+      }
+    }
+
+    return toToolResult(payload);
   }
 
   private async handleGetDomainOverview(args: Record<string, unknown>): Promise<McpToolCallResult> {

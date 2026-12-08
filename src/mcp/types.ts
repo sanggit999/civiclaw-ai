@@ -3,6 +3,7 @@ import { HybridLegalRetriever } from '../search/hybrid-retriever.js';
 import { IContractPolicyProvider } from '../contract/policy-types.js';
 import { IGapRecorder } from '../rag/types.js';
 import { ISessionStore, IUserProfileStore, UserProfileConfig } from '../session/types.js';
+import { ICacheStore, RagCacheConfig } from '../cache/types.js';
 
 export const MCP_PROTOCOL_VERSION = '2024-11-05';
 export const DEFAULT_MCP_SEARCH_LIMIT = 5;
@@ -55,6 +56,8 @@ export interface CivicLawMcpDependencies {
   sessionStore?: ISessionStore;
   userProfileStore?: IUserProfileStore;
   userProfileConfig?: UserProfileConfig;
+  cacheStore?: ICacheStore;
+  cacheConfig?: RagCacheConfig;
   serverName?: string;
   serverVersion?: string;
 }
