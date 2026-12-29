@@ -14,34 +14,14 @@ Cập nhật: 29/12/2026, tại commit `aa7f605`.
 - **Tiêu chí trượt:** CLAUDE.md §2: chỉ đóng spec khi `npm test` đã XANH; Definition of Done: test pass 100%.
 - **Hiện tượng:** chạy từ `d:\civiclaw-ai` (ổ đĩa viết thường) ra "2 passed, no tests". Chạy từ `D:\` ra 307/307 test pass.
 - **Kiểm chứng:** Đã chạy (`npx vitest run specs/001`).
+- **Tạm thời:** đã ghi cảnh báo vào rule môi trường (spec 034); lỗi gốc chưa sửa.
 
-### A2. `/code-review` nhận diff rỗng
-- **Mục tiêu:** review độc lập sau mỗi spec.
-- **Prompt (19/11):** "Tôi cần Bạn cần thêm vào là khi xong spec thì sẽ mặc định sử dụng /requesting-code-review và ở claud là /code-review? […] Tôi muốn code Tôi sẽ ổn định và không bị dính bảo mật"
-- **Tiêu chí trượt:** Code Review Gate: reviewer phải xem được thay đổi của spec.
-- **Hiện tượng:** `git merge-base origin/main HEAD` trùng HEAD khi ở `main` đã push; thay đổi chưa commit cũng không được tính.
-- **Kiểm chứng:** Đã chạy lệnh `merge-base`; chưa chạy cả `/code-review`.
-
-### A3. Claude Code không nhận subagent `code-reviewer`
-- **Mục tiêu:** một bản gốc `.claude/`, dùng được cho cả 3 công cụ.
-- **Prompt (15/11):** "giờ Tôi muốn setup CẤU HÌNH 1 LẦN - XÀI CẢ 3 CON AI, KHỎI LÀM LẠI TỪ ĐẦU! […]"
-- **Tiêu chí trượt:** agent định nghĩa trong bản gốc phải dùng được trên Claude Code.
-- **Hiện tượng:** `.claude/agents/code-reviewer.md` thiếu frontmatter `name`/`description`.
-- **Kiểm chứng:** Đã chạy (không có trong danh sách agent của phiên Claude Code).
-
-### A4. Cache cũ có thể sống lại sau khi restart gateway
+### A2. Cache cũ có thể sống lại sau khi restart gateway
 - **Mục tiêu:** đổi cấu hình trên `/configs` thì cache cũ mất hiệu lực (spec 032).
 - **Prompt (08/12):** "rồii tiếp tục cần bạn xem business của Cấu hình Hệ thống cho Tôi bảng system_configs", sau đó "lên 032"
 - **Tiêu chí trượt:** spec 032, kịch bản 1: "không dùng dữ liệu cũ trước khi đổi cấu hình".
 - **Hiện tượng:** `corpusVersion` mới chỉ lưu trong RAM (`src/cache/types.ts`). Restart quay về `v1` hoặc giá trị env, nên bản cache cũ còn hạn TTL được dùng lại. Lần live test 08/12 không thử restart.
 - **Kiểm chứng:** Đọc code.
-
-### A5. Tài liệu dự án đã cũ
-- **Mục tiêu:** phiên AI mới đọc `CLAUDE.md`/`AGENTS.md` là hiểu đúng dự án.
-- **Prompt (16/11):** "Bạn xem rồi làm cho Tôi, .claude là master"
-- **Tiêu chí trượt:** không có BDD; tài liệu lệch thực tế.
-- **Hiện tượng:** còn ghi "5 bộ luật", Giai đoạn 2 là spec 006, và thư mục `tmp/` không còn tồn tại.
-- **Kiểm chứng:** Đã đối chiếu với repo.
 
 ## B. Chưa làm được hoặc chưa xong
 
@@ -55,7 +35,7 @@ Cập nhật: 29/12/2026, tại commit `aa7f605`.
 
 ## C. Đã từng hỏng, sau đó đã sửa
 
-Trạng thái "đã sửa" dựa trên commit và log, không test live lại. Riêng C7 đã qua test tự động (316/316) và review, chưa chạy với DB thật.
+Trạng thái "đã sửa" dựa trên commit và log, không test live lại. Riêng C7 đến C10 đã qua test tự động (321/321) và review, chưa chạy với DB thật.
 
 | # | Lỗi | Prompt lúc báo | Tiêu chí đã trượt | Cách sửa |
 |---|---|---|---|---|
@@ -66,6 +46,9 @@ Trạng thái "đã sửa" dựa trên commit và log, không test live lại. R
 | C5 | Bot Telegram trả lời bằng kiến thức chung, không lấy từ DB | (02/12) "hì hiện tại chưa lấy từ db của chúng ta" | Spec 028, BDD 5 | Skill và MCP trong Hermes, test lại 03/12 |
 | C6 | Câu trả lời streaming bị cắt cụt | (08/12) "push đi rồi lên spec fix lưu ý 2" | Nội dung hiển thị khớp `result.answer` | Spec 031 (`f4d6948`) |
 | C7 | Hàng đợi khoảng trống tri thức: MCP báo tên bảng không tồn tại, báo đã lưu khi ghi lỗi; câu hỏi từ chat chỉ nằm trong RAM | (29/12) "Cần xem lại logic của bảng knowledge_gaps để làm" | Spec 028 BDD 4; câu hỏi thiếu căn cứ phải tới `/gaps` | Spec 033, nhánh `fix/gap-queue-contract` (chưa merge) |
+| C8 | `/code-review` nhận diff rỗng trên `main` | (19/11) "khi xong spec thì sẽ mặc định sử dụng /requesting-code-review và ở claud là /code-review" | Reviewer phải xem được thay đổi của spec | Spec 034: diff so với working tree |
+| C9 | Claude Code không nhận subagent `code-reviewer` | (15/11) "CẤU HÌNH 1 LẦN - XÀI CẢ 3 CON AI" | Agent trong bản gốc phải dùng được | Spec 034: thêm frontmatter |
+| C10 | Tài liệu AI cũ, lặp; Codex thiếu rules | (16/11) "Bạn xem rồi làm cho Tôi, .claude là master" | Cả 3 công cụ đọc cùng một bộ quy tắc | Spec 034: sinh `AGENTS.md` từ bản gốc |
 
 ## Phạm vi của tài liệu
 
