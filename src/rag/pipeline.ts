@@ -15,8 +15,8 @@ import {
   buildExtractiveFallbackAnswer,
 } from './prompt-builder.js';
 import { LegalSearchEngine } from '../search/engine.js';
-import { KnowledgeGapQueue } from '../search/gap-queue.js';
-import { ExtendedDomain } from '../search/types.js';
+import { KnowledgeGapQueue, guessDomain } from '../search/gap-queue.js';
+import { normalizeDomain } from '../storage/types.js';
 import { SupabaseLegalRepository } from '../storage/supabase-legal-repo.js';
 import { SupabaseGapRepository } from '../storage/supabase-gap-repo.js';
 import { ICacheStore, RagCacheConfig, resolveRagCacheConfig } from '../cache/types.js';
@@ -234,6 +234,7 @@ export function createRetrieverFromSearchEngine(engine: LegalSearchEngine): ILeg
  */
 export function createGapRecorderFromQueue(queue: KnowledgeGapQueue): IGapRecorder {
   return {
+    storageTarget: 'in_memory_gap_queue',
     async recordQuery(queryText: string, _domainGuess?: string) {
       return queue.logQuery(queryText);
     },
@@ -268,8 +269,25 @@ export function createRetrieverFromSupabase(repo: SupabaseLegalRepository): ILeg
  */
 export function createGapRecorderFromSupabase(repo: SupabaseGapRepository): IGapRecorder {
   return {
+    storageTarget: 'unresolved_queries',
     async recordQuery(queryText: string, domainGuess?: string) {
-      return repo.recordQuery(queryText, (domainGuess || 'OTHER') as ExtendedDomain);
+      // domain_guess là khóa ngoại: chỉ gửi mã hợp lệ, thiếu thì đoán theo câu hỏi
+      const domain = normalizeDomain(domainGuess ?? '');
+      const saved = await repo.recordQuery(queryText, domain === 'OTHER' ? guessDomain(queryText) : domain);
+      if (!saved) console.warn('[GapRecorder] Không lưu được câu hỏi vào unresolved_queries');
+      return saved;
     },
   };
+}
+
+/**
+ * Một recorder dùng chung cho chat và MCP: có Supabase thì ghi DB, không thì ghi RAM
+ */
+export function createGatewayGapRecorder(
+  client: ConstructorParameters<typeof SupabaseGapRepository>[0] | null | undefined,
+  queue: KnowledgeGapQueue
+): IGapRecorder {
+  return client
+    ? createGapRecorderFromSupabase(new SupabaseGapRepository(client))
+    : createGapRecorderFromQueue(queue);
 }
