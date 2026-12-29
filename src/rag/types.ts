@@ -108,6 +108,8 @@ export interface ILegalRetriever {
  * Giao diện ghi nhận khoảng trống tri thức (Knowledge Gap Recorder)
  */
 export interface IGapRecorder {
+  /** Nơi câu hỏi thực sự được lưu: tên bảng hoặc hàng đợi RAM */
+  readonly storageTarget: string;
   recordQuery(queryText: string, domainGuess?: string): Promise<unknown>;
 }
 

@@ -38,6 +38,7 @@ function createMocks(overrides?: {
     })),
   };
   const gapRecorder: IGapRecorder = {
+    storageTarget: 'in_memory_gap_queue',
     recordQuery: vi.fn(async () => null),
   };
   const llmProvider: ILlmProvider = {

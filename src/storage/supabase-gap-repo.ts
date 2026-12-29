@@ -45,6 +45,8 @@ export class SupabaseGapRepository {
       );
 
       if (!rpcError && rpcData) {
+        // RPC trả NULL khi chuỗi chuẩn hóa quá ngắn; PostgREST biến thành object toàn null
+        if ((rpcData as SupabaseUnresolvedQueryRow).id == null) return null;
         return fromSupabaseQueryRow(rpcData as SupabaseUnresolvedQueryRow);
       }
     }

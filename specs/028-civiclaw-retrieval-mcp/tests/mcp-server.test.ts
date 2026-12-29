@@ -25,7 +25,7 @@ describe('Spec 028: CivicLaw Retrieval MCP Server (0 LLM cho Hermes Agent)', () 
       queryText: q,
       normalizedText: q.toLowerCase(),
       domainGuess: d as any,
-      status: 'PENDING' as const,
+      status: 'unreviewed' as const,
       hitCount: 1,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -35,7 +35,7 @@ describe('Spec 028: CivicLaw Retrieval MCP Server (0 LLM cho Hermes Agent)', () 
     const handler = new CivicLawMcpHandler({
       searchEngine,
       policyProvider,
-      gapRecorder: { recordQuery },
+      gapRecorder: { storageTarget: 'unresolved_queries', recordQuery },
       sessionStore,
     });
 
@@ -115,15 +115,15 @@ describe('Spec 028: CivicLaw Retrieval MCP Server (0 LLM cho Hermes Agent)', () 
     expect((hallucinatedCheck.structuredContent as any).isValid).toBe(false);
     expect((hallucinatedCheck.structuredContent as any).unverifiedCitations.length).toBeGreaterThan(0);
 
-    // 5. report_legal_gap ghi vào knowledge_gaps PENDING, không sửa legal_chunks
+    // 5. report_legal_gap ghi vào unresolved_queries (unreviewed), không sửa legal_chunks
     const gapRes = await handler.callTool('report_legal_gap', {
       query: 'Quy định thuế chuyển nhượng đất mới nhất',
       userFeedback: 'Thiếu mức thuế thu nhập cá nhân khi bán đất',
       suggestedSourceUrl: 'https://vanban.chinhphu.vn/example',
     });
     expect(recordQuery).toHaveBeenCalledTimes(1);
-    expect((gapRes.structuredContent as any).status).toBe('PENDING');
-    expect((gapRes.structuredContent as any).storageTarget).toBe('knowledge_gaps');
+    expect((gapRes.structuredContent as any).status).toBe('unreviewed');
+    expect((gapRes.structuredContent as any).storageTarget).toBe('unresolved_queries');
   });
 
   it('t2: Gateway POST /mcp bảo vệ bởi x-api-key (401 khi thiếu key, 200 JSON-RPC khi hợp lệ)', async () => {

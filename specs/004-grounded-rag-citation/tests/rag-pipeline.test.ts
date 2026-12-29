@@ -46,6 +46,7 @@ describe('Grounded Legal RAG Pipeline (Slice 3)', () => {
   beforeEach(() => {
     recordedGaps = [];
     mockGapRecorder = {
+      storageTarget: 'in_memory_gap_queue',
       async recordQuery(queryText: string, domainGuess?: string) {
         recordedGaps.push({ query: queryText, domain: domainGuess });
         return { id: 'gap-1' };

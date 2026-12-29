@@ -9,6 +9,7 @@ import {
 import { ContractCategory } from '../contract/types.js';
 import { guessDomain } from '../search/gap-queue.js';
 import { normalizeDomain } from '../storage/types.js';
+import { createGapRecorderFromQueue } from '../rag/pipeline.js';
 import {
   normalizeExternalUserId,
   normalizeUserChannel,
@@ -146,7 +147,7 @@ export class CivicLawMcpHandler {
       {
         name: 'report_legal_gap',
         description:
-          'Ghi nhận câu hỏi chưa có căn cứ, phản hồi sai sót hoặc nguồn web tham khảo mới vào hàng đợi knowledge_gaps (PENDING) chờ Admin duyệt. Không sửa trực tiếp kho luật chính thống.',
+          'Ghi nhận câu hỏi chưa có căn cứ, phản hồi sai sót hoặc nguồn web tham khảo mới vào hàng đợi unresolved_queries (unreviewed) chờ Admin duyệt. Không sửa trực tiếp kho luật chính thống.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -584,28 +585,31 @@ export class CivicLawMcpHandler {
     if (suggestedSourceUrl) summaryParts.push(`[Nguồn web: ${suggestedSourceUrl}]`);
     const recordedText = summaryParts.join(' ');
 
-    if (this.deps.gapRecorder) {
-      const saved = (await this.deps.gapRecorder.recordQuery(recordedText, domainGuess)) as
-        | { id?: string }
-        | null;
-      return toToolResult({
-        recorded: true,
-        status: 'PENDING',
-        storageTarget: 'knowledge_gaps',
-        domainGuess,
-        gapId: saved?.id || null,
-        message:
-          'Đã ghi nhận đề xuất/khoảng trống tri thức vào hàng đợi Admin (/gaps) để kiểm duyệt, không ghi đè dữ liệu luật chính thống.',
-      });
+    const recorder =
+      this.deps.gapRecorder ?? createGapRecorderFromQueue(this.deps.searchEngine.getGapQueue());
+    const saved = (await recorder.recordQuery(recordedText, domainGuess)) as
+      | { id?: string; status?: string }
+      | null;
+
+    if (!saved) {
+      return toToolResult(
+        {
+          recorded: false,
+          storageTarget: recorder.storageTarget,
+          error: 'Không lưu được đề xuất vào hàng đợi. Vui lòng thử lại sau.',
+        },
+        true
+      );
     }
 
-    const localGap = this.deps.searchEngine.getGapQueue().logQuery(recordedText);
     return toToolResult({
-      recorded: Boolean(localGap),
-      status: 'PENDING',
-      storageTarget: 'in_memory_gap_queue',
+      recorded: true,
+      status: saved.status,
+      storageTarget: recorder.storageTarget,
       domainGuess,
-      gapId: localGap?.id || null,
+      gapId: saved.id ?? null,
+      message:
+        'Đã ghi nhận đề xuất/khoảng trống tri thức vào hàng đợi chờ kiểm duyệt, không ghi đè dữ liệu luật chính thống.',
     });
   }
 

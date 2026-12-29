@@ -3,11 +3,9 @@ import { getSupabaseClient } from '../dist/storage/supabase-client.js';
 import { DEFAULT_SEARCH_CONFIG, LegalSearchEngine } from '../dist/search/engine.js';
 import { HybridLegalRetriever } from '../dist/search/hybrid-retriever.js';
 import { SupabaseLegalRepository } from '../dist/storage/supabase-legal-repo.js';
-import { SupabaseGapRepository } from '../dist/storage/supabase-gap-repo.js';
 import {
   GroundedRagPipeline,
-  createGapRecorderFromQueue,
-  createGapRecorderFromSupabase,
+  createGatewayGapRecorder,
 } from '../dist/rag/pipeline.js';
 import { ModelRegistry } from '../dist/rag/model-registry.js';
 import { GeminiEmbeddingProvider } from '../dist/rag/gemini-embedding-provider.js';
@@ -116,7 +114,7 @@ async function bootstrap() {
   }
 
   const retriever = new HybridLegalRetriever(searchEngine, legalRepo, embeddingProvider);
-  const gapRecorder = createGapRecorderFromQueue(searchEngine.getGapQueue());
+  const gapRecorder = createGatewayGapRecorder(supabase, searchEngine.getGapQueue());
   console.log(
     `🧠 Phân bổ Model theo vai trò: Router=${roleStates.ROUTER_REWRITE.modelName} | Synthesis=${roleStates.RAG_SYNTHESIS.modelName} | Auditor=${roleStates.CONTRACT_AUDITOR.modelName} | Embed=${embeddingMeta.modelName} (${embeddingMeta.dimensions}d, ${embeddedChunkCount}/${chunks.length} vectors)`
   );
@@ -173,9 +171,6 @@ async function bootstrap() {
 
   // 5. Khởi tạo CivicLaw Retrieval MCP Handler & Gateway Server (tích hợp Production Security Guard)
   const policyProvider = new SupabaseContractPolicyProvider(supabase);
-  const mcpGapRecorder = supabase
-    ? createGapRecorderFromSupabase(new SupabaseGapRepository(supabase))
-    : gapRecorder;
   const userProfileStore = supabase
     ? new SupabaseUserProfileStore(supabase)
     : new InMemoryUserProfileStore();
@@ -183,7 +178,7 @@ async function bootstrap() {
     searchEngine,
     hybridRetriever: retriever,
     policyProvider,
-    gapRecorder: mcpGapRecorder,
+    gapRecorder,
     sessionStore,
     userProfileStore,
     cacheStore,
