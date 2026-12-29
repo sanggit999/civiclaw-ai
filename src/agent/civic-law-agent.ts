@@ -990,13 +990,15 @@ TRUY VẤN THUẬT NGỮ PHÁP LUẬT:`;
           decision,
           thoughtTrace,
         };
-      } catch (err: any) {
-        thoughtTrace.push(`[Iteration ${currentIteration}] Tool Error: ${err.message}`);
+      } catch (err: unknown) {
+        // thoughtTrace và answer đi ra client: chi tiết lỗi chỉ ghi log máy chủ
+        console.error(`[CivicLawAgent] Công cụ ${decision.action} lỗi:`, err);
+        thoughtTrace.push(`[Iteration ${currentIteration}] Tool Error: công cụ ${decision.action} gặp sự cố.`);
 
         // Fallback an toàn nếu công cụ gặp lỗi
         if (currentIteration >= maxIterations) {
           return {
-            answer: `Hệ thống gặp sự cố trong quá trình xử lý công cụ: ${err.message}`,
+            answer: 'Hệ thống gặp sự cố trong quá trình xử lý công cụ.',
             isGrounded: false,
             confidenceScore: 0,
             citations: [],
