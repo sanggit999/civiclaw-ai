@@ -24,11 +24,16 @@ Rà soát khách quan các thay đổi git (git diff) so với tài liệu đặ
 ```bash
 # Xác định phạm vi commit cần review
 BASE_SHA=$(git merge-base origin/main HEAD 2>/dev/null || git rev-parse HEAD~1)
-HEAD_SHA=$(git rev-parse HEAD)
+# Đang ở main đã push và không có gì chưa commit thì review commit gần nhất
+if [ "$BASE_SHA" = "$(git rev-parse HEAD)" ] && [ -z "$(git status --porcelain)" ]; then
+  BASE_SHA=$(git rev-parse HEAD~1)
+fi
 
-# Xem tổng quan các file thay đổi
-git diff --stat $BASE_SHA..$HEAD_SHA
-git diff $BASE_SHA..$HEAD_SHA
+# So với working tree: gồm cả commit và thay đổi chưa commit
+git diff --stat $BASE_SHA
+git diff $BASE_SHA
+# File mới chưa được git theo dõi, phải đọc riêng
+git ls-files --others --exclude-standard
 ```
 
 ### Bước 2: Kiểm tra theo Checklist 5 Trọng điểm
@@ -42,7 +47,7 @@ git diff $BASE_SHA..$HEAD_SHA
    - 🔴 **Tuyệt đối cấm:** Không có API Key, Secret, Service Role Key, Database URL, hoặc mật khẩu nằm trong code.
    - 🔴 **Zero Magic Values:** Không có số ma thuật hoặc chuỗi ma thuật rải rác; các ngưỡng phải cấu hình qua Options object kèm default constant.
    - 🔴 **Chống SQL Injection & RLS Bypass:** Các truy vấn DB hoặc Supabase call phải tuân thủ RLS policies, input validation tại trust boundary.
-   - 🟡 **Cô lập Mock:** Dữ liệu mock phục vụ kiểm thử phải nằm trong `tests/fixtures/`, tuyệt đối không lọt vào code production `src/`.
+   - 🟡 **Cô lập Mock:** Dữ liệu mock phục vụ kiểm thử phải nằm trong `tests/` hoặc `mocks/`, tuyệt đối không lọt vào code production `src/`.
 
 3. **Triết lý Ponytail (Simplicity & Minimal Viable Code):**
    - Code có bị over-engineering, trừu tượng hóa quá sớm không?

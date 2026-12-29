@@ -157,6 +157,19 @@ function syncRules() {
   walk(src);
 }
 
+// Codex không đọc .agents/rules, nên gộp CLAUDE.md và mọi rule vào AGENTS.md
+function syncAgentsMd() {
+  const rulesDir = path.join(CLAUDE_DIR, 'rules');
+  const read = (file) => fs.readFileSync(file, 'utf-8').replace(/\r\n/g, '\n').replace(/^---\n[\s\S]*?\n---\n/, '').trim();
+  const parts = [
+    read(path.join(ROOT_DIR, 'CLAUDE.md')),
+    ...fs.readdirSync(rulesDir).filter((f) => f.endsWith('.md')).sort().map((f) => read(path.join(rulesDir, f))),
+  ];
+  const content = BANNER_MD('CLAUDE.md và .claude/rules/') + parts.join('\n\n---\n\n') + '\n';
+  fs.writeFileSync(path.join(ROOT_DIR, 'AGENTS.md'), content, 'utf-8');
+  console.log('  [+] [AGENTS.md] CLAUDE.md + .claude/rules/');
+}
+
 function syncAgentsToCodex() {
   const src = path.join(CLAUDE_DIR, 'agents');
   const dst = path.join(CODEX_DIR, 'agents');
@@ -221,6 +234,7 @@ syncCommandsToSkills();
 
 console.log('\n3️⃣  Đồng bộ Rules với trigger (.claude/rules/ -> .agents/rules/)...');
 syncRules();
+syncAgentsMd();
 
 console.log('\n4️⃣  Chuyển đổi Agents sang TOML (.claude/agents/ -> .codex/agents/*.toml)...');
 syncAgentsToCodex();

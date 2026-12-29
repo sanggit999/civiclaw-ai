@@ -1,3 +1,8 @@
+---
+name: code-reviewer
+description: Thẩm định độc lập mã nguồn, bảo mật và đối chiếu spec sau khi hoàn thành một spec hoặc trước khi merge.
+---
+
 # Subagent: Code & Spec Reviewer
 
 Vai trò: Chuyên gia thẩm định độc lập về mã nguồn, bảo mật và tài liệu đặc tả.
