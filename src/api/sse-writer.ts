@@ -1,5 +1,8 @@
 import { ServerResponse } from 'node:http';
 
+/** Thông báo chung gửi client; chi tiết lỗi chỉ nằm trong log máy chủ */
+const SSE_ERROR_MESSAGE = 'Hệ thống gặp sự cố khi xử lý câu hỏi. Vui lòng thử lại sau.';
+
 /**
  * Trình ghi luồng Server-Sent Events (SSE Stream Writer)
  * Chuẩn hóa giao thức truyền phát dữ liệu thời gian thực qua HTTP thuần Node.js.
@@ -63,14 +66,13 @@ export class SseStreamWriter {
   }
 
   /**
-   * Gửi sự kiện lỗi (Error event)
+   * Gửi sự kiện lỗi (Error event). Không đưa message/stack gốc ra ngoài trust boundary.
    */
   sendError(error: unknown): void {
+    // Ghi log trước khi kiểm tra kết nối để không mất dấu lỗi khi client đã ngắt
+    console.error('[SseStreamWriter] Lỗi khi stream:', error);
     if (this.isDisconnected()) return;
-    const errObj = error instanceof Error
-      ? { message: error.message, stack: error.stack }
-      : error;
-    this.sendEvent('error', errObj);
+    this.sendEvent('error', { message: SSE_ERROR_MESSAGE });
     this.close();
   }
 
