@@ -55,3 +55,14 @@ Mỗi tính năng mới bắt buộc tạo một thư mục `specs/NNN-<tên-tí
 - `tasks.md` (Chứa Bước 4: Chia lát dọc với lệnh kiểm tra cho từng slice)
 - `tests/<tên-tính-năng>.test.ts` (Bộ kiểm thử tương ứng cho từng slice)
 
+
+---
+
+## Chống Tên Sai Lan Từ Spec Sang Code Và Test
+
+Bài học từ spec 028: tên bảng `knowledge_gaps` không tồn tại đã đi từ spec sang code, mô tả tool và test, mà test vẫn XANH.
+
+1. **Đối chiếu trước khi viết:** tên bảng, cột, giá trị `status`, endpoint trong `spec.md`/`plan.md` phải tra từ nguồn thật (`schema.sql`, code đang chạy). Tên chưa tồn tại thì ghi rõ là **tạo mới** và kèm migration.
+2. **Test đối chiếu nguồn độc lập:** không khẳng định một chuỗi mà chính code tự khai; so với schema (xem `specs/033-gap-queue-contract/tests/`).
+3. **Mock chỉ ở biên ngoài** (mạng, DB client). Repo và adapter nội bộ dùng code thật.
+4. **Kết quả ghi phải trung thực:** không báo thành công khi tầng lưu trữ trả `null` hoặc lỗi.
