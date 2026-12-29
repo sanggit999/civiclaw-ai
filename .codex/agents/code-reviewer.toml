@@ -4,7 +4,7 @@
 # ==============================================================================
 
 name = "code-reviewer"
-description = "Subagent: Code & Spec Reviewer"
+description = "Thẩm định độc lập mã nguồn, bảo mật và đối chiếu spec sau khi hoàn thành một spec hoặc trước khi merge."
 
 developer_prompt = """
 # Subagent: Code & Spec Reviewer

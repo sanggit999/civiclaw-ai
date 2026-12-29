@@ -29,7 +29,7 @@ BANNER_MD = """<!--
 ⚠️ CẢNH BÁO: FILE NÀY ĐƯỢC TỰ ĐỘNG SINH (AUTO-GENERATED) TỪ .claude/
 TUYỆT ĐỐI KHÔNG SỬA TAY FILE NÀY!
 Chỉnh sửa bản gốc tại: {source_rel}
-Sau đó chạy: python3 -I scripts/sync-ai-config.py (hoặc npm run sync)
+Sau đó chạy: npm run sync (hoặc python3 -I scripts/sync-ai-config.py)
 ================================================================================
 -->
 
@@ -150,6 +150,17 @@ def sync_rules():
         target_file.write_text(final_content, encoding="utf-8")
         print(f"  [+] [Rule (trigger: always_on)] .agents/rules/{flat_name}")
 
+def sync_agents_md():
+    """Codex không đọc .agents/rules, nên gộp CLAUDE.md và mọi rule vào AGENTS.md"""
+    def read(file):
+        return re.sub(r"^---\n.*?\n---\n", "", file.read_text(encoding="utf-8"), count=1, flags=re.DOTALL).strip()
+
+    files = [ROOT_DIR / "CLAUDE.md", *sorted((CLAUDE_DIR / "rules").glob("*.md"))]
+    banner = BANNER_MD.format(source_rel="CLAUDE.md và .claude/rules/")
+    content = banner + "\n\n---\n\n".join(read(f) for f in files) + "\n"
+    (ROOT_DIR / "AGENTS.md").write_text(content, encoding="utf-8")
+    print("  [+] [AGENTS.md] CLAUDE.md + .claude/rules/")
+
 def sync_agents_to_codex():
     """4. Chuyển đổi .claude/agents/x.md thành .codex/agents/x.toml cho Codex"""
     src_agents = CLAUDE_DIR / "agents"
@@ -203,6 +214,7 @@ temperature = 0.2
         print(f"  [v] Giữ nguyên cấu hình viết tay: .codex/config.toml")
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")  # console Windows mặc định cp1252 không in được emoji
     print("=" * 65)
     print("🔄 BẮT ĐẦU ĐỒNG BỘ 1 BẢN GỐC (.claude/) -> 2 BẢN SINH (.agents/ & .codex/)")
     print("=" * 65)
@@ -219,6 +231,7 @@ def main():
 
     print("\n3️⃣  Đồng bộ Rules với trigger (.claude/rules/ -> .agents/rules/)...")
     sync_rules()
+    sync_agents_md()
 
     print("\n4️⃣  Chuyển đổi Agents sang TOML (.claude/agents/ -> .codex/agents/*.toml)...")
     sync_agents_to_codex()
