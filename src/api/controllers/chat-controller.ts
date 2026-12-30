@@ -1,6 +1,6 @@
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { IContextualRagPipeline } from '../../session/pipeline.js';
-import { parseJsonBody, sendError, sendJson } from '../types.js';
+import { parseJsonBody, sendError, sendInternalError, sendJson } from '../types.js';
 import { SseStreamWriter } from '../sse-writer.js';
 
 export interface ChatRequestBody {
@@ -39,8 +39,8 @@ export class ChatController {
         success: true,
         data: result,
       });
-    } catch (err: any) {
-      sendError(res, 500, 'RAG_PIPELINE_ERROR', err.message);
+    } catch (err: unknown) {
+      sendInternalError(res, 'RAG_PIPELINE_ERROR', err);
     }
   }
 

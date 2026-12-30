@@ -1,6 +1,6 @@
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
-import { GatewayConfig, RouteHandler, sendError } from './types.js';
+import { GatewayConfig, InvalidJsonError, RouteHandler, sendError, sendInternalError } from './types.js';
 import { GatewaySecurityGuard, SECURITY_RESPONSE_HEADERS } from './security-middleware.js';
 
 interface RouteEntry {
@@ -151,16 +151,13 @@ export class HttpRouter {
 
     try {
       await handler(req, res);
-    } catch (err: any) {
-      console.error(`[HttpRouter Error] [${requestId}] ${req.method} ${cleanPath}:`, err);
-      if (!res.headersSent) {
-        sendError(
-          res,
-          500,
-          'INTERNAL_SERVER_ERROR',
-          err.message || 'Lỗi xử lý nội bộ tại API Gateway',
-          { requestId }
-        );
+    } catch (err: unknown) {
+      if (res.headersSent) {
+        console.error(`[HttpRouter Error] [${requestId}] ${req.method} ${cleanPath}:`, err);
+      } else if (err instanceof InvalidJsonError) {
+        sendError(res, 400, 'BAD_REQUEST', 'Payload JSON không hợp lệ.');
+      } else {
+        sendInternalError(res, 'INTERNAL_SERVER_ERROR', err);
       }
     }
   }
