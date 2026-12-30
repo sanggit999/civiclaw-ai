@@ -48,7 +48,8 @@ export interface RouteAccessDecision {
 export const DEFAULT_AUTH_CONFIG: AdminAuthConfig = {
   sessionCookieName: 'admin_session',
   sessionDurationSeconds: 7 * 24 * 3600, // 7 ngày
-  secretKey: process.env.ADMIN_SESSION_SECRET || 'civiclaw-admin-secret-key-salt-2026',
-  defaultEmail: process.env.ADMIN_DEFAULT_EMAIL || 'admin@civiclaw.vn',
-  defaultPassword: process.env.ADMIN_DEFAULT_PASSWORD || 'CivicLaw@2026',
+  // Không có giá trị mặc định: thiếu env thì từ chối, không dùng khoá/mật khẩu viết sẵn
+  secretKey: process.env.ADMIN_SESSION_SECRET || '',
+  defaultEmail: process.env.ADMIN_DEFAULT_EMAIL || undefined,
+  defaultPassword: process.env.ADMIN_DEFAULT_PASSWORD || undefined,
 };

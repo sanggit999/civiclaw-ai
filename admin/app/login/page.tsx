@@ -15,11 +15,12 @@ import {
   Divider,
 } from '@astryxdesign/core';
 import { loginAdmin } from '@/lib/api-client';
+import { safeRedirectPath } from '@/lib/auth-edge';
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTarget = searchParams.get('redirect') || '/';
+  const redirectTarget = safeRedirectPath(searchParams.get('redirect'));
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

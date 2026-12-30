@@ -13,8 +13,8 @@ async function main() {
 
   // Login
   await page.goto('http://localhost:3000/login');
-  await page.fill('input[type="email"]', 'admin@civiclaw.vn');
-  await page.fill('input[type="password"]', 'CivicLaw@2026');
+  await page.fill('input[type="email"]', process.env.ADMIN_DEFAULT_EMAIL);
+  await page.fill('input[type="password"]', process.env.ADMIN_DEFAULT_PASSWORD);
   await page.click('button[type="submit"]');
   await page.waitForURL('http://localhost:3000/');
 

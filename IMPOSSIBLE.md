@@ -1,6 +1,6 @@
 # IMPOSSIBLE.md: Việc làm hỏng, chưa làm được, đang sai logic
 
-Cập nhật: 29/12/2026, tại commit `aa7f605`.
+Cập nhật: 30/12/2026, tại commit `10dcebe`. Mục A, B, C ghi theo lần rà ngày 29/12; việc cần làm tiếp ở mục D.
 
 - **Prompt** được trích nguyên văn (giữ cả lỗi gõ) từ lịch sử Antigravity trên máy dev, ngày ghi theo giờ UTC.
 - Mục ghi "không có prompt riêng" là lỗi phát hiện khi rà soát, không phải do một yêu cầu cụ thể.
@@ -45,10 +45,35 @@ Trạng thái "đã sửa" dựa trên commit và log, không test live lại. R
 | C4 | Lỗi hydration và lỗi `map` trên web admin | (20/11) "Cannot read properties of undefined (reading 'map') at LawsBrowserPage" | Trang admin chạy không lỗi | `20f0070`, `1e7e882` |
 | C5 | Bot Telegram trả lời bằng kiến thức chung, không lấy từ DB | (02/12) "hì hiện tại chưa lấy từ db của chúng ta" | Spec 028, BDD 5 | Skill và MCP trong Hermes, test lại 03/12 |
 | C6 | Câu trả lời streaming bị cắt cụt | (08/12) "push đi rồi lên spec fix lưu ý 2" | Nội dung hiển thị khớp `result.answer` | Spec 031 (`f4d6948`) |
-| C7 | Hàng đợi khoảng trống tri thức: MCP báo tên bảng không tồn tại, báo đã lưu khi ghi lỗi; câu hỏi từ chat chỉ nằm trong RAM | (29/12) "Cần xem lại logic của bảng knowledge_gaps để làm" | Spec 028 BDD 4; câu hỏi thiếu căn cứ phải tới `/gaps` | Spec 033, nhánh `fix/gap-queue-contract` (chưa merge) |
+| C7 | Hàng đợi khoảng trống tri thức: MCP báo tên bảng không tồn tại, báo đã lưu khi ghi lỗi; câu hỏi từ chat chỉ nằm trong RAM | (29/12) "Cần xem lại logic của bảng knowledge_gaps để làm" | Spec 028 BDD 4; câu hỏi thiếu căn cứ phải tới `/gaps` | Spec 033 (đã merge) |
 | C8 | `/code-review` nhận diff rỗng trên `main` | (19/11) "khi xong spec thì sẽ mặc định sử dụng /requesting-code-review và ở claud là /code-review" | Reviewer phải xem được thay đổi của spec | Spec 034: diff so với working tree |
 | C9 | Claude Code không nhận subagent `code-reviewer` | (15/11) "CẤU HÌNH 1 LẦN - XÀI CẢ 3 CON AI" | Agent trong bản gốc phải dùng được | Spec 034: thêm frontmatter |
 | C10 | Tài liệu AI cũ, lặp; Codex thiếu rules | (16/11) "Bạn xem rồi làm cho Tôi, .claude là master" | Cả 3 công cụ đọc cùng một bộ quy tắc | Spec 034: sinh `AGENTS.md` từ bản gốc |
+
+## D. Việc còn lại để ổn logic (làm trước Flutter)
+
+Làm lần lượt, mỗi mục một spec. "Kiểm chứng" theo quy ước đầu file.
+
+| # | Việc | Loại | Kiểm chứng |
+|---|---|---|---|
+| D1 | ~~Xác thực của web admin chưa đủ chặt~~ Đã sửa ở spec 040 | Bảo mật | Test và review |
+| D2 | ~~Web admin còn trả thông báo lỗi gốc~~ Đã sửa ở spec 040 | Bảo mật | Test và review |
+| D3 | `/api/v1/search` nhận `mode: "admin"` từ người gọi và bỏ qua ngưỡng; tra cứu qua `/mcp` không áp ngưỡng | Chốt căn cứ | Đọc code (reviewer 038) |
+| D4 | Tra cứu không ra kết quả chỉ ghi vào RAM, không tới `/gaps` | Mất dữ liệu | Đọc code |
+| D5 | Cache cũ sống lại sau khi restart (mục A2) | Dữ liệu cũ | Đọc code |
+| D6 | Chưa kiểm nội dung câu trả lời so với nguồn; chỉ kiểm trích dẫn | Chất lượng, việc lớn | Đọc code |
+| D7 | Test báo xanh khi chạy từ `d:\` (mục A1) | Chốt chặn | Đã chạy |
+| D8 | Embedding mới 22% (mục B1), phụ thuộc quota | Dữ liệu | Theo lần kiểm 29/12 |
+
+Việc nhỏ, gộp khi tiện:
+
+- Web admin: đăng nhập chưa giới hạn số lần thử; `sessions`, `stats` trả dữ liệu giả khi DB lỗi (reviewer 040).
+- `/mcp` còn trả lỗi gốc (hồ sơ người dùng, body sai).
+- `civic-law-agent.ts` còn câu trả lời mẫu viết cứng dữ liệu luật, dùng khi không có RAG pipeline.
+- Chat không đọc cache câu trả lời (reviewer 038, chưa tự kiểm).
+- Tên lĩnh vực ngoài phạm vi: từ khoá thắng phân loại, có thể gán nhầm; danh sách nhãn lặp ở prompt và code.
+
+**Chưa nghiệm thu thật:** spec 036 đến 040 mới qua test và review, chưa chạy gateway với Gemini và DB thật.
 
 ## Phạm vi của tài liệu
 

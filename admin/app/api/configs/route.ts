@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { internalError } from '@/lib/api-error';
 import { getSupabaseServerClient } from '@/lib/supabase-server';
 
 const DEFAULT_GATEWAY_URL = 'http://localhost:3001';
@@ -155,7 +156,7 @@ export async function GET() {
     .order('key', { ascending: true });
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return internalError('configs GET', error);
   }
 
   const formatted = (data || []).map((row) => ({
@@ -205,7 +206,7 @@ export async function PUT(request: Request) {
         : await table.update({ value, updated_at: updatedAt }).eq('key', normalizedKey);
 
     if (writeRes.error) {
-      return NextResponse.json({ error: writeRes.error.message }, { status: 500 });
+      return internalError('configs PUT', writeRes.error);
     }
 
     // Best-effort hot-reload cấu hình trên Gateway nếu đang chạy (trừ khi skipReload === true)
@@ -230,6 +231,7 @@ export async function PUT(request: Request) {
 
     return NextResponse.json({ success: true, key: normalizedKey, value, gatewayReloaded });
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : 'Dữ liệu không hợp lệ' }, { status: 400 });
+    console.error('[Admin API] configs PUT:', err);
+    return NextResponse.json({ error: 'Dữ liệu không hợp lệ' }, { status: 400 });
   }
 }

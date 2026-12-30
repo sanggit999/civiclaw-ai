@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { internalError } from '@/lib/api-error';
 import { getSupabaseServerClient } from '@/lib/supabase-server';
 
 const ALLOWED_GAP_STATUSES = new Set(['unreviewed', 'resolved', 'ignored']);
@@ -15,7 +16,7 @@ export async function GET() {
     .order('hit_count', { ascending: false });
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return internalError('gaps GET', error);
   }
 
   const domainMap: Record<string, string> = {
@@ -73,11 +74,12 @@ export async function PATCH(request: Request) {
       .eq('id', normalizedId);
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return internalError('gaps PATCH', error);
     }
 
     return NextResponse.json({ success: true, id: rawId, status });
   } catch (err) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : 'Dữ liệu không hợp lệ' }, { status: 400 });
+    console.error('[Admin API] gaps PATCH:', err);
+    return NextResponse.json({ error: 'Dữ liệu không hợp lệ' }, { status: 400 });
   }
 }

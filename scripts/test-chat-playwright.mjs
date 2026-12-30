@@ -17,8 +17,8 @@ import fs from 'fs';
 import path from 'path';
 
 const BASE_URL = process.env.ADMIN_BASE_URL || 'http://localhost:3000';
-const DEFAULT_EMAIL = process.env.ADMIN_DEFAULT_EMAIL || 'admin@civiclaw.vn';
-const DEFAULT_PASSWORD = process.env.ADMIN_DEFAULT_PASSWORD || 'CivicLaw@2026';
+const DEFAULT_EMAIL = process.env.ADMIN_DEFAULT_EMAIL;
+const DEFAULT_PASSWORD = process.env.ADMIN_DEFAULT_PASSWORD;
 const SCREENSHOT_DIR = 'C:/Users/sangdev/.gemini/antigravity/brain/f59b6444-8b0f-4871-8704-9cf2602e2d70/screenshots';
 
 if (!fs.existsSync(SCREENSHOT_DIR)) {
