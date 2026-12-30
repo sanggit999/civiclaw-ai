@@ -807,7 +807,8 @@ TRUY VẤN THUẬT NGỮ PHÁP LUẬT:`;
           !r.isGrounded && !r.fallbackTriggered
             ? 'Chưa đủ căn cứ pháp lý xác thực (trích dẫn không khớp nguồn văn bản) cho nhánh câu hỏi này.'
             : r.answer;
-        return `### ${i + 1}. ${subQueries[i]}\n${safeSubAnswer}`;
+        // Không in vế câu hỏi: nó có thể do LLM viết lại, in ra sẽ trông như nội dung có căn cứ
+        return `### Vế ${i + 1}\n${safeSubAnswer}`;
       })
       .join('\n\n');
 

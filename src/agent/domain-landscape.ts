@@ -1,3 +1,4 @@
+import { removeVietnameseDiacritics } from '../search/gap-queue.js';
 import {
   DomainLandscapeInfo,
   LegalDomain,
@@ -524,6 +525,21 @@ const OUT_OF_SCOPE_DOMAINS: { pattern: RegExp; nameVi: string }[] = [
   { pattern: /(hải\s+quan|thông\s+quan|xuất\s+nhập\s+khẩu|thuế\s+xuất\s+khẩu)/i, nameVi: 'Hải quan & Xuất nhập khẩu' },
   { pattern: /(sở\s+hữu\s+trí\s+tuệ|bản\s+quyền|sáng\s+chế|nhãn\s+hiệu|kiểu\s+dáng\s+công\s+nghiệp)/i, nameVi: 'Sở hữu trí tuệ' },
 ];
+
+/** Các lĩnh vực ngoài phạm vi mà prompt của router liệt kê cho LLM chọn */
+const ROUTER_OUT_OF_SCOPE_LABELS = ['Hình sự', 'Thuế', 'Hải quan', 'Sở hữu trí tuệ', 'Hôn nhân gia đình'];
+
+/**
+ * Tên lĩnh vực ngoài phạm vi được phép hiển thị: luôn là chữ viết sẵn trong code.
+ * Ưu tiên từ khoá trong câu hỏi; không khớp thì chỉ nhận lựa chọn của LLM khi trùng đúng một nhãn.
+ */
+export function outOfScopeLabel(query: string, llmTopic?: string): string | undefined {
+  const fold = (text: string) => removeVietnameseDiacritics(text).trim().toLowerCase();
+  return (
+    isOutOfScopeDomain(query).detectedTopic ??
+    ROUTER_OUT_OF_SCOPE_LABELS.find((label) => llmTopic !== undefined && fold(label) === fold(llmTopic))
+  );
+}
 
 /**
  * Kiểm tra xem câu hỏi có thuộc lĩnh vực ngoài cơ sở dữ liệu 7 văn bản luật (6 lĩnh vực) hay không

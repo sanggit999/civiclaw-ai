@@ -10,7 +10,7 @@ import {
   ConversationPersona,
   DEFAULT_CONVERSATION_PERSONA,
   resolveSessionPersona,
-  sanitizePronoun,
+  allowedPronoun,
 } from './persona.js';
 import { ChatMessage, IQueryCondenser } from './types.js';
 
@@ -74,8 +74,7 @@ NHIỆM VỤ: Phân tích tin nhắn mới nhất của người dùng (kể c�
   "isTopicShift": boolean,
   "isFollowUp": boolean,
   "standaloneQuery": "string",
-  "outOfScopeTopic": "string hoặc null",
-  "directReply": "string hoặc null"
+  "outOfScopeTopic": "string hoặc null"
 }
 
 QUY TẮC BẮT BUỘC:
@@ -83,11 +82,11 @@ QUY TẮC BẮT BUỘC:
    - Nếu user tự xưng "em" và gọi bot "anh/chị" -> assistantPronoun: "Anh" (hoặc "Chị"), userPronoun: "em".
    - Nếu user tự xưng "em" nhưng không gọi vai cụ thể (vd: "cho em hỏi...") -> assistantPronoun: "Mình" (hoặc "Anh"), userPronoun: "em" (tuyệt đối KHÔNG đảo thành assistantPronoun="Em", userPronoun="anh").
    - Nếu user không xưng hô rõ -> dùng cặp mặc định được cung cấp.
-2. "GREETING" | "THANKS" | "BOT_IDENTITY": Chỉ dùng cho câu chào hỏi, cảm ơn, hỏi bot là ai. Khi đó đặt "directReply" ngắn gọn, tự nhiên theo đúng cặp "assistantPronoun" - "userPronoun".
+2. "GREETING" | "THANKS" | "BOT_IDENTITY": Chỉ dùng cho câu chào hỏi, cảm ơn, hỏi bot là ai. Hệ thống tự soạn câu đáp, bạn CHỈ phân loại.
 3. "TOPIC_SWITCH_OPEN": Khi người dùng chỉ nói muốn đổi ý / tìm chủ đề khác mà CHƯA nêu lĩnh vực hay câu hỏi cụ thể.
 4. "OUT_OF_SCOPE": Khi hỏi ngoài 6 lĩnh vực (vd: Hình sự, Thuế, Hải quan, Sở hữu trí tuệ, Hôn nhân gia đình), ghi tên lĩnh vực vào "outOfScopeTopic".
 5. "LEGAL_QUERY":
-   - BẮT BUỘC đặt "directReply": null (tuyệt đối KHÔNG tự trả lời kiến thức pháp luật ở đây).
+   - Tuyệt đối KHÔNG tự trả lời kiến thức pháp luật ở đây.
    - "standaloneQuery": Khôi phục ĐẦY ĐỦ DẤU TIẾNG VIỆT; nếu "isFollowUp": true thì ghép chủ ngữ/hành vi từ lịch sử; nếu "isTopicShift": true thì tách sạch chủ đề cũ; LƯỢC BỎ từ xưng hô và từ đệm hỏi dư thừa ("tối đa", "là bao lâu", "bao nhiêu tiền", "như thế nào", "theo quy định pháp luật") để tạo cụm từ khóa THUẬT NGỮ VĂN BẢN LUẬT CÔ ĐỌNG:
      * "vượt đèn đỏ" / "vượt đèn vàng" -> "không chấp hành hiệu lệnh của đèn tín hiệu giao thông"
      * "quên đội nón" -> "không đội mũ bảo hiểm"
@@ -228,8 +227,8 @@ TIN NHẮN MỚI NHẤT CỦA USER:
 
       const fallbackPersona = resolveSessionPersona(trimmed, history, defaultPersona);
       const assistantPronoun =
-        sanitizePronoun(parsed.assistantPronoun) || fallbackPersona.assistantPronoun;
-      const userPronoun = sanitizePronoun(parsed.userPronoun) || fallbackPersona.userPronoun;
+        allowedPronoun(parsed.assistantPronoun) || fallbackPersona.assistantPronoun;
+      const userPronoun = allowedPronoun(parsed.userPronoun) || fallbackPersona.userPronoun;
       const persona: ConversationPersona = {
         assistantPronoun,
         userPronoun,
@@ -243,16 +242,15 @@ TIN NHẮN MỚI NHẤT CỦA USER:
           ? parsed.standaloneQuery.trim()
           : trimmed;
 
+      // Câu đáp xã giao luôn lấy từ mẫu cố định: LLM chỉ phân loại, không soạn chữ hiển thị
       const directReply =
-        intent === 'GREETING' || intent === 'THANKS' || intent === 'BOT_IDENTITY'
-          ? typeof parsed.directReply === 'string' && parsed.directReply.trim()
-            ? parsed.directReply.trim()
-            : intent === 'GREETING'
-              ? formatPersonalizedGreeting(persona)
-              : intent === 'THANKS'
-                ? formatPersonalizedThanks(persona)
-                : formatPersonalizedIdentity(persona)
-          : undefined;
+        intent === 'GREETING'
+          ? formatPersonalizedGreeting(persona)
+          : intent === 'THANKS'
+            ? formatPersonalizedThanks(persona)
+            : intent === 'BOT_IDENTITY'
+              ? formatPersonalizedIdentity(persona)
+              : undefined;
 
       const outOfScopeTopic =
         typeof parsed.outOfScopeTopic === 'string' && parsed.outOfScopeTopic.trim()
