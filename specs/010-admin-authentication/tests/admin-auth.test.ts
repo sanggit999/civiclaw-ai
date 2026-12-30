@@ -1,4 +1,10 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+// Spec 040: không còn khoá/mật khẩu mặc định, test tự đặt trước khi nạp module
+vi.hoisted(() => {
+  process.env.ADMIN_SESSION_SECRET ||= 'test-session-secret';
+  process.env.ADMIN_DEFAULT_EMAIL ||= 'admin@example.test';
+  process.env.ADMIN_DEFAULT_PASSWORD ||= 'Test-Only-Password-1';
+});
 import {
   verifyAdminCredentials,
   createSessionToken,

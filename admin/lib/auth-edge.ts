@@ -13,6 +13,50 @@ export function decodeBase64Url(str: string): string {
 }
 
 /**
+ * Kiểm chữ ký HMAC SHA-256 của session token bằng Web Crypto (chạy được trên Edge runtime)
+ */
+export async function verifyTokenSignature(token: string, secret: string): Promise<boolean> {
+  const [payload, signature, extra] = token.split('.');
+  if (!secret || !payload || !signature || extra !== undefined) return false;
+
+  try {
+    const encoder = new TextEncoder();
+    const key = await crypto.subtle.importKey(
+      'raw',
+      encoder.encode(secret),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['verify']
+    );
+    const signatureBytes = Uint8Array.from(decodeBase64Url(signature), (c) => c.charCodeAt(0));
+    return await crypto.subtle.verify('HMAC', key, signatureBytes, encoder.encode(payload));
+  } catch {
+    // Chữ ký không phải base64 hợp lệ
+    return false;
+  }
+}
+
+/** Gốc giả để phân giải đường dẫn tương đối; chỉ dùng so sánh origin */
+const REDIRECT_BASE = 'http://internal.invalid';
+
+/**
+ * Chỉ cho chuyển hướng tới đường dẫn nội bộ (chống open redirect và `javascript:`)
+ */
+export function safeRedirectPath(raw: string | null): string {
+  if (!raw || !raw.startsWith('/') || raw.includes('\\')) return '/';
+
+  let url: URL;
+  try {
+    url = new URL(raw, REDIRECT_BASE);
+  } catch {
+    return '/'; // vd "//" không phân giải được
+  }
+  // Trình duyệt bỏ tab/xuống dòng và gộp "/./", nên kiểm trên kết quả đã phân giải
+  if (url.origin !== REDIRECT_BASE || url.pathname.startsWith('//')) return '/';
+  return url.pathname + url.search + url.hash;
+}
+
+/**
  * Trích xuất và kiểm tra sơ bộ hạn dùng của Session Token trên Edge Runtime
  */
 export function extractSessionPayload(token: string | null): AdminSessionPayload | null {

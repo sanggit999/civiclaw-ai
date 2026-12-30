@@ -7,7 +7,7 @@ import type {
   LoginCredentials,
 } from './auth-types';
 import { DEFAULT_AUTH_CONFIG } from './auth-types';
-import { getSupabaseServerClient } from './supabase-server';
+import { createSupabaseServerClient } from './supabase-server';
 
 // Tái xuất các hàm Edge-safe để tương thích ngược hoàn toàn
 export { decodeBase64Url, extractSessionPayload, resolveRouteAccess } from './auth-edge';
@@ -48,6 +48,10 @@ export function createSessionToken(
   user: AdminUser,
   config: AdminAuthConfig = DEFAULT_AUTH_CONFIG
 ): string {
+  if (!config.secretKey) {
+    throw new Error('Chưa cấu hình ADMIN_SESSION_SECRET.');
+  }
+
   const now = Date.now();
   const expiresAt = now + config.sessionDurationSeconds * 1000;
 
@@ -74,7 +78,7 @@ export function verifySessionToken(
   token: string,
   config: AdminAuthConfig = DEFAULT_AUTH_CONFIG
 ): AdminSessionPayload | null {
-  if (!token || typeof token !== 'string') return null;
+  if (!config.secretKey || !token || typeof token !== 'string') return null;
 
   const parts = token.split('.');
   if (parts.length !== 2) return null;
@@ -128,8 +132,15 @@ export async function verifyAdminCredentials(
     };
   }
 
+  if (!config.secretKey) {
+    return {
+      success: false,
+      error: 'Web quản trị chưa được cấu hình. Xem .env.example.',
+    };
+  }
+
   // 2. Thử xác thực với Supabase Cloud nếu client đã được cấu hình
-  const supabase = getSupabaseServerClient();
+  const supabase = createSupabaseServerClient();
   if (supabase) {
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
@@ -137,13 +148,14 @@ export async function verifyAdminCredentials(
         password,
       });
 
-      if (!error && data?.user) {
+      // Chỉ app_metadata đáng tin: người dùng tự sửa được user_metadata
+      if (!error && data?.user && data.user.app_metadata?.role === 'superadmin') {
         return {
           success: true,
           user: {
             id: data.user.id,
             email: data.user.email || email,
-            role: (data.user.user_metadata?.role as 'superadmin') || 'superadmin',
+            role: 'superadmin',
             fullName:
               data.user.user_metadata?.full_name ||
               data.user.user_metadata?.name ||
@@ -158,8 +170,8 @@ export async function verifyAdminCredentials(
   }
 
   // 3. Fallback: Xác thực với tài khoản cấu hình trong môi trường dev/offline
-  const targetEmail = config.defaultEmail || DEFAULT_AUTH_CONFIG.defaultEmail;
-  const targetPassword = config.defaultPassword || DEFAULT_AUTH_CONFIG.defaultPassword;
+  const targetEmail = config.defaultEmail;
+  const targetPassword = config.defaultPassword;
 
   if (targetEmail && targetPassword && email.toLowerCase() === targetEmail.toLowerCase()) {
     if (password === targetPassword) {

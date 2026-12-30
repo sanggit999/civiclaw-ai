@@ -117,15 +117,13 @@ async function proxyGatewayRequest(
       headers: responseHeaders,
     });
   } catch (err) {
+    console.error('[Admin API] gateway proxy:', err);
     return NextResponse.json(
       {
         success: false,
         error: {
           code: 'GATEWAY_UNREACHABLE',
-          message:
-            err instanceof Error
-              ? `Không thể kết nối tới Central API Gateway: ${err.message}`
-              : 'Không thể kết nối tới Central API Gateway.',
+          message: 'Không thể kết nối tới Central API Gateway.',
           statusCode: 502,
         },
       },
