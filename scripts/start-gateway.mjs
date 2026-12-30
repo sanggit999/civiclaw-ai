@@ -191,6 +191,7 @@ async function bootstrap() {
     config: { port, corsOrigins: security.corsOrigins, security },
     supabaseClient: supabase,
     ragPipeline: contextualPipeline,
+    thresholdTarget: civicLawAgent,
     lifecycleManager,
     versionStore,
     searchEngine,

@@ -15,6 +15,7 @@ import { IContractVersionStore } from '../contract/version-types.js';
 import { LegalSearchEngine } from '../search/engine.js';
 import { HybridLegalRetriever } from '../search/hybrid-retriever.js';
 import { LoadedSearchSettings } from '../search/types.js';
+import type { CivicLawAgent } from '../agent/civic-law-agent.js';
 import { GatewayConfig } from './types.js';
 
 export interface GatewayDependencies {
@@ -30,6 +31,8 @@ export interface GatewayDependencies {
   cacheStore?: ICacheStore;
   cacheConfig?: Required<RagCacheConfig>;
   onConfigReloaded?: (settings: LoadedSearchSettings) => void;
+  /** Nhận ngưỡng tin cậy mới khi reload-config, để chat dùng ngay */
+  thresholdTarget?: Pick<CivicLawAgent, 'setConfidenceThreshold'>;
   healthOptions?: HealthControllerOptions;
 }
 
@@ -73,7 +76,13 @@ export function createApiGateway(deps?: GatewayDependencies): ApiGatewayServer {
       deps?.supabaseClient,
       undefined,
       deps?.hybridRetriever,
-      deps?.onConfigReloaded,
+      (settings) => {
+        const threshold = settings.config.defaultConfidenceThreshold;
+        if (threshold !== undefined) {
+          deps.thresholdTarget?.setConfidenceThreshold(threshold);
+        }
+        deps.onConfigReloaded?.(settings);
+      },
       deps?.cacheConfig
     );
     router.register('POST', '/api/v1/search', (req, res) => searchController.handleSearch(req, res));

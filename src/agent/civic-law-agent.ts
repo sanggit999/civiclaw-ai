@@ -1030,6 +1030,11 @@ TRUY VẤN THUẬT NGỮ PHÁP LUẬT:`;
     return this.process(request);
   }
 
+  /** Cập nhật ngưỡng tin cậy khi nạp lại cấu hình, không cần khởi động lại */
+  setConfidenceThreshold(value: number): void {
+    this.config.confidenceThreshold = value;
+  }
+
   /**
    * Tạo phản hồi tìm kiếm ngoại tuyến khi không có RAG pipeline (cho Mock/Testing)
    */
