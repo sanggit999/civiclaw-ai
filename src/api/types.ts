@@ -1,4 +1,5 @@
 import { IncomingMessage, ServerResponse } from 'node:http';
+import { randomUUID } from 'node:crypto';
 import type { GatewaySecurityOptions } from './security-middleware.js';
 
 /**
@@ -40,6 +41,12 @@ export interface ApiErrorEnvelope {
  */
 export const MAX_BODY_SIZE_BYTES = 10 * 1024 * 1024;
 
+/** Thông báo chung cho mọi lỗi 500; chi tiết lỗi chỉ nằm trong log máy chủ */
+export const INTERNAL_ERROR_MESSAGE = 'Hệ thống gặp sự cố. Vui lòng thử lại sau.';
+
+/** Body client gửi không phải JSON hợp lệ (router đổi thành 400) */
+export class InvalidJsonError extends Error {}
+
 /**
  * Helper đọc toàn bộ JSON body từ IncomingMessage
  */
@@ -66,7 +73,7 @@ export async function parseJsonBody<T = any>(req: IncomingMessage, maxBytes = MA
         const parsed = JSON.parse(body);
         resolve(parsed);
       } catch (err: any) {
-        reject(new Error(`JSON không hợp lệ: ${err.message}`));
+        reject(new InvalidJsonError(`JSON không hợp lệ: ${err.message}`));
       }
     });
     req.on('error', (err) => {
@@ -112,4 +119,15 @@ export function sendError(
       details,
     },
   });
+}
+
+/**
+ * Trả lỗi 500 không lộ chi tiết nội bộ: log lỗi gốc kèm requestId để tra cứu
+ */
+export function sendInternalError(res: ServerResponse, code: string, error: unknown): void {
+  // Router đã đặt X-Request-Id; sinh mới khi handler được gọi ngoài router
+  const header = res.getHeader?.('X-Request-Id');
+  const requestId = typeof header === 'string' ? header : randomUUID();
+  console.error(`[Gateway] [${requestId}] ${code}:`, error);
+  sendError(res, 500, code, INTERNAL_ERROR_MESSAGE, { requestId });
 }

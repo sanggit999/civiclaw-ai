@@ -12,7 +12,7 @@ import { HybridLegalRetriever } from '../../search/hybrid-retriever.js';
 import { LoadedSearchSettings, SearchMode } from '../../search/types.js';
 import { bumpCorpusVersion, RagCacheConfig } from '../../cache/types.js';
 import { SupabaseLegalRepository } from '../../storage/supabase-legal-repo.js';
-import { parseJsonBody, sendError, sendJson } from '../types.js';
+import { parseJsonBody, sendError, sendInternalError, sendJson } from '../types.js';
 
 export interface SearchRequestBody {
   query?: string;
@@ -174,8 +174,7 @@ export class SearchController {
         data: result,
       });
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Lỗi không xác định tại Search Engine';
-      sendError(res, 500, 'SEARCH_ENGINE_ERROR', message);
+      sendInternalError(res, 'SEARCH_ENGINE_ERROR', err);
     }
   }
 
@@ -205,8 +204,7 @@ export class SearchController {
         },
       });
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Lỗi tổng hợp danh mục lĩnh vực';
-      sendError(res, 500, 'DOMAINS_FETCH_ERROR', message);
+      sendInternalError(res, 'DOMAINS_FETCH_ERROR', err);
     }
   }
 
@@ -244,8 +242,7 @@ export class SearchController {
         },
       });
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Lỗi nạp lại cấu hình hệ thống';
-      sendError(res, 500, 'CONFIG_RELOAD_ERROR', message);
+      sendInternalError(res, 'CONFIG_RELOAD_ERROR', err);
     }
   }
 }

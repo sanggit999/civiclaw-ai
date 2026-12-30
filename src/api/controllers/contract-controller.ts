@@ -3,7 +3,7 @@ import { ContractCategory } from '../../contract/types.js';
 import { ContractLifecycleManager } from '../../contract/contract-lifecycle-manager.js';
 import { VersionDiffEngine } from '../../contract/version-diff-engine.js';
 import { ContractVersion, DuplicateContentError, IContractVersionStore } from '../../contract/version-types.js';
-import { parseJsonBody, sendError, sendJson } from '../types.js';
+import { parseJsonBody, sendError, sendInternalError, sendJson } from '../types.js';
 
 export interface AuditContractRequestBody {
   documentId?: string;
@@ -113,7 +113,7 @@ export class ContractController {
         return;
       }
 
-      sendError(res, 500, 'CONTRACT_AUDIT_ERROR', message);
+      sendInternalError(res, 'CONTRACT_AUDIT_ERROR', err);
     }
   }
 
@@ -145,8 +145,7 @@ export class ContractController {
         },
       });
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Lỗi truy vấn lịch sử phiên bản';
-      sendError(res, 500, 'LIST_VERSIONS_ERROR', message);
+      sendInternalError(res, 'LIST_VERSIONS_ERROR', err);
     }
   }
 
@@ -256,8 +255,7 @@ export class ContractController {
         },
       });
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Lỗi so sánh phiên bản hợp đồng';
-      sendError(res, 500, 'COMPARE_VERSIONS_ERROR', message);
+      sendInternalError(res, 'COMPARE_VERSIONS_ERROR', err);
     }
   }
 }

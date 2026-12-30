@@ -34,9 +34,12 @@ export class HealthController {
     if (this.supabaseClient) {
       try {
         const { error } = await this.supabaseClient.from('legal_domains').select('code').limit(1);
-        dbStatus = error ? `degraded: ${error.message}` : 'healthy';
-      } catch (err: any) {
-        dbStatus = `unreachable: ${err.message}`;
+        // Route công khai: chỉ trả trạng thái, chi tiết lỗi ghi log
+        if (error) console.error('[HealthController] Database degraded:', error);
+        dbStatus = error ? 'degraded' : 'healthy';
+      } catch (err: unknown) {
+        console.error('[HealthController] Database unreachable:', err);
+        dbStatus = 'unreachable';
       }
     }
 
