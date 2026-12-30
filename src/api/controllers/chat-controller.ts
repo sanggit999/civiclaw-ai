@@ -7,7 +7,35 @@ export interface ChatRequestBody {
   query: string;
   sessionId?: string;
   domain?: string;
-  confidenceThreshold?: number;
+}
+
+/**
+ * Đọc body chat tại trust boundary: chỉ lấy các trường cho phép và kiểm tra kiểu.
+ * Trả null nếu đã gửi lỗi 400. Ngưỡng tin cậy không nhận từ client.
+ */
+async function readChatInput(
+  req: IncomingMessage,
+  res: ServerResponse
+): Promise<ChatRequestBody | null> {
+  const body = (await parseJsonBody<Record<string, unknown> | null>(req)) ?? {};
+  const { query, sessionId, domain } = body;
+
+  for (const [field, value] of Object.entries({ query, sessionId, domain })) {
+    if (value !== undefined && value !== null && typeof value !== 'string') {
+      sendError(res, 400, 'BAD_REQUEST', `Trường "${field}" phải là chuỗi ký tự.`);
+      return null;
+    }
+  }
+  if (typeof query !== 'string' || !query.trim()) {
+    sendError(res, 400, 'BAD_REQUEST', 'Trường "query" không được để trống.');
+    return null;
+  }
+
+  return {
+    query,
+    sessionId: typeof sessionId === 'string' ? sessionId : '',
+    domain: typeof domain === 'string' ? domain : undefined,
+  };
 }
 
 /**
@@ -20,19 +48,14 @@ export class ChatController {
    * Endpoint REST: POST /api/v1/chat
    */
   async handleChat(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const body = await parseJsonBody<ChatRequestBody>(req);
-
-    if (!body || !body.query || !body.query.trim()) {
-      sendError(res, 400, 'BAD_REQUEST', 'Trường "query" không được để trống.');
-      return;
-    }
+    const body = await readChatInput(req, res);
+    if (!body) return;
 
     try {
       const result = await this.ragPipeline.chat({
-        sessionId: body.sessionId || '',
+        sessionId: body.sessionId ?? '',
         query: body.query.trim(),
         domain: body.domain,
-        confidenceThreshold: body.confidenceThreshold,
       });
 
       sendJson(res, 200, {
@@ -48,12 +71,8 @@ export class ChatController {
    * Endpoint Streaming: POST /api/v1/chat/stream
    */
   async handleChatStream(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const body = await parseJsonBody<ChatRequestBody>(req);
-
-    if (!body || !body.query || !body.query.trim()) {
-      sendError(res, 400, 'BAD_REQUEST', 'Trường "query" không được để trống.');
-      return;
-    }
+    const body = await readChatInput(req, res);
+    if (!body) return;
 
     const sse = new SseStreamWriter(res);
 
@@ -62,10 +81,9 @@ export class ChatController {
       sse.sendProgress('CONDENSING', 'Đang phân tích và tái tạo ngữ cảnh câu hỏi...');
 
       const result = await this.ragPipeline.chat({
-        sessionId: body.sessionId || '',
+        sessionId: body.sessionId ?? '',
         query: body.query.trim(),
         domain: body.domain,
-        confidenceThreshold: body.confidenceThreshold,
         onProgress: ({ phase, message }) => {
           sse.sendProgress(phase, message);
         },
