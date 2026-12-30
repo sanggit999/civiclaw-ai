@@ -72,6 +72,8 @@ export interface ContextualRagRequest {
   query: string;
   domain?: string;
   confidenceThreshold?: number;
+  /** false với người gọi công khai: không cho chat chạm công cụ hợp đồng */
+  allowContractTools?: boolean;
   onProgress?: (event: AgentProgressEvent) => void;
 }
 

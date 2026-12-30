@@ -110,7 +110,7 @@ export class ContextualRagPipeline implements IContextualRagPipeline {
    * Xử lý một lượt hỏi đáp trong phiên hội thoại
    */
   async chat(request: ContextualRagRequest): Promise<ContextualRagResponse> {
-    const { sessionId, query, domain, confidenceThreshold, onProgress } = request;
+    const { sessionId, query, domain, confidenceThreshold, onProgress, allowContractTools = true } = request;
 
     // 1. Kiểm tra phiên tồn tại, nếu chưa có thì tự động tạo mới (kèm Fallback Guard)
     let session = null;
@@ -140,11 +140,11 @@ export class ContextualRagPipeline implements IContextualRagPipeline {
     let isCondensed = false;
     let sessionPersona: ConversationPersona;
 
-    if (
-      this.inputRouter &&
-      !isContractClauseAuditRequest(query) &&
-      !extractContractCompareInput(query)
-    ) {
+    const isContractRequest =
+      allowContractTools &&
+      (isContractClauseAuditRequest(query) || Boolean(extractContractCompareInput(query)));
+
+    if (this.inputRouter && !isContractRequest) {
       try {
         recentMessages = await this.sessionStore.getRecentMessages(
           effectiveSessionId,
@@ -259,6 +259,7 @@ export class ContextualRagPipeline implements IContextualRagPipeline {
         query: standaloneQuery,
         domain,
         confidenceThreshold,
+        allowContractTools,
         sessionId: effectiveSessionId,
         persona: sessionPersona,
         rawUserQuery: query,

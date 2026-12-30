@@ -640,13 +640,14 @@ TRUY VẤN THUẬT NGỮ PHÁP LUẬT:`;
   private decideAction(
     query: string,
     explicitDomain?: string,
-    rawUserQuery?: string
+    rawUserQuery?: string,
+    allowContractTools = true
   ): AgentDecision {
     const trimmed = (query || '').trim();
     const auditCandidate = (rawUserQuery || trimmed).trim();
 
     // 0a. Kiểm tra Yêu cầu so sánh phiên bản hợp đồng theo documentId
-    const compareReq = extractContractCompareInput(auditCandidate);
+    const compareReq = allowContractTools ? extractContractCompareInput(auditCandidate) : null;
     if (compareReq) {
       return {
         thought: `Phát hiện yêu cầu so sánh biến thiên phiên bản hợp đồng (mã: ${compareReq.documentId}). Kích hoạt công cụ compare_contract_versions.`,
@@ -658,7 +659,7 @@ TRUY VẤN THUẬT NGỮ PHÁP LUẬT:`;
     }
 
     // 0b. Kiểm tra Yêu cầu rà soát điều khoản hợp đồng ngay trong Chat
-    if (isContractClauseAuditRequest(auditCandidate)) {
+    if (allowContractTools && isContractClauseAuditRequest(auditCandidate)) {
       return {
         thought:
           'Phát hiện yêu cầu thẩm định điều khoản hợp đồng cụ thể. Kích hoạt công cụ audit_contract_clause trên nguyên văn đầu vào.',
@@ -800,13 +801,16 @@ TRUY VẤN THUẬT NGỮ PHÁP LUẬT:`;
       `[Iteration 1] Observation: Hoàn tất tra cứu đa ý (${subQueries.length} nhánh).`
     );
 
+    // Bộ kiểm chứng coi "không có trích dẫn" là hợp lệ, nên vế như vậy cũng phải tính là thiếu căn cứ
+    const isUnverified = (r: CivicLawAgentResponse) =>
+      !r.fallbackTriggered && (!r.isGrounded || !r.citations?.length);
+
     const structuredAnswer = subResults
       .map((r, i) => {
-        // Guard: nếu LLM tự sinh câu trả lời nhưng không pass CitationVerifier (!isGrounded && !fallbackTriggered), tuyệt đối không lọt văn bản chưa xác thực
-        const safeSubAnswer =
-          !r.isGrounded && !r.fallbackTriggered
-            ? 'Chưa đủ căn cứ pháp lý xác thực (trích dẫn không khớp nguồn văn bản) cho nhánh câu hỏi này.'
-            : r.answer;
+        // Guard: không lọt văn bản LLM chưa xác thực
+        const safeSubAnswer = isUnverified(r)
+          ? 'Chưa đủ căn cứ pháp lý xác thực (không có trích dẫn khớp nguồn văn bản) cho nhánh câu hỏi này.'
+          : r.answer;
         // Không in vế câu hỏi: nó có thể do LLM viết lại, in ra sẽ trông như nội dung có căn cứ
         return `### Vế ${i + 1}\n${safeSubAnswer}`;
       })
@@ -814,7 +818,7 @@ TRUY VẤN THUẬT NGỮ PHÁP LUẬT:`;
 
     let finalAnswer = structuredAnswer;
     let finalCitations = mergedCitations;
-    const hasUngroundedSubResult = subResults.some((r) => !r.isGrounded && !r.fallbackTriggered);
+    const hasUngroundedSubResult = subResults.some(isUnverified);
 
     const activeSynthesisLlm = this.synthesisLlmProvider || this.llmProvider;
     if (
@@ -873,7 +877,7 @@ TRUY VẤN THUẬT NGỮ PHÁP LUẬT:`;
    * Xử lý một yêu cầu hỏi đáp pháp lý qua chu trình ReAct có giới hạn (Bounded ReAct)
    */
   async process(request: CivicLawAgentRequest): Promise<CivicLawAgentResponse> {
-    const { query, domain, confidenceThreshold, persona, rawUserQuery, history, onProgress } = request;
+    const { query, domain, confidenceThreshold, persona, rawUserQuery, history, onProgress, allowContractTools } = request;
     const emitProgress = (phase: string, message: string) => {
       onProgress?.({ phase, message });
     };
@@ -893,7 +897,12 @@ TRUY VẤN THUẬT NGỮ PHÁP LUẬT:`;
 
       // 1. Suy luận ReAct (Reasoning / Thought)
       emitProgress('ROUTING', `Vòng ${currentIteration}: Đang định tuyến công cụ pháp lý phù hợp...`);
-      const decision = this.decideAction(activeQuery, domain, currentIteration === 1 ? rawUserQuery : undefined);
+      const decision = this.decideAction(
+        activeQuery,
+        domain,
+        currentIteration === 1 ? rawUserQuery : undefined,
+        allowContractTools
+      );
       thoughtTrace.push(`[Iteration ${currentIteration}] Thought: ${decision.thought}`);
       thoughtTrace.push(`[Iteration ${currentIteration}] Action: ${decision.action}`);
 

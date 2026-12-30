@@ -83,7 +83,7 @@ Hệ thống được thiết kế theo mô hình **Central Headless Backend** p
 flowchart TD
     subgraph CLIENTS ["TẦNG GIAO DIỆN (CLIENT APPLICATIONS)"]
         WEB_ADMIN["WEB ADMIN (Dành cho Quản trị viên)\n- Framework: Next.js + Tailwind CSS + Shadcn UI\n- Nhiệm vụ: Nạp văn bản luật (PDF/DOCX), quản lý hiệu lực, giám sát chunking & vector, xem dashboard thống kê"]
-        MOBILE_APP["MOBILE APP (Dành cho Công dân / User)\n- Framework: React Native (Expo) + TypeScript\n- Ưu thế Gen AI: Vercel AI SDK, Google Gen AI SDK, streaming SSE mượt mà\n- Tính năng: Tra cứu phạt giao thông, hỏi đáp có trích dẫn, chụp biên bản (Camera OCR), quét hợp đồng rà soát rủi ro"]
+        MOBILE_APP["MOBILE APP (Dành cho Công dân / User)\n- Framework: Flutter (Dart)\n- Bản 1: hỏi đáp có trích dẫn, tra cứu điều luật\n- Để sau: chụp biên bản (Camera OCR), giọng nói, rà soát hợp đồng"]
     end
 
     subgraph BACKEND ["TẦNG LÕI & TRÍ TUỆ NHÂN TẠO (CENTRAL AI BACKEND)"]
@@ -106,11 +106,11 @@ flowchart TD
   * **Shadcn UI** cung cấp sẵn các bộ UI components tối ưu cho Admin: Bảng dữ liệu (`DataTable`), Hộp thoại (`Modals`), Vùng kéo thả file (`Dropzone`), Tabs quản lý trạng thái.
 
 ### 4.2. Mobile App (Dành cho Công dân / End-User)
-* **Framework đề xuất:** **React Native (Expo) + TypeScript**.
-* **Lý do lựa chọn (Ưu tiên hỗ trợ Gen AI tốt nhất):**
-  * **Hệ sinh thái Gen AI vượt trội:** Tận dụng trực tiếp các SDK AI hiện đại nhất của JavaScript/TypeScript (`@ai-sdk/react` của Vercel, `@google/genai`). Hook `useChat` hỗ trợ nhận luồng chữ chạy (Streaming qua SSE) mượt mà không làm đơ giao diện điện thoại.
-  * **Tận dụng phần cứng thiết bị:** Hỗ trợ `expo-camera` để chụp ảnh biên bản vi phạm giao thông, `expo-document-picker` để chọn file PDF hợp đồng, và nhận diện giọng nói (Voice-to-Text) để hỏi luật rảnh tay khi đang đi đường.
-  * **Chia sẻ mã nguồn (Code Sharing):** Dùng chung 100% Type definitions (`LegalDocument`, `ChatMessage`, `AuditResult`) giữa Mobile App, Web Admin và Backend.
+* **Framework:** **Flutter (Dart)**, bản 1 cho Android. Chi tiết ở [spec 035](../specs/035-flutter-citizen-app/spec.md).
+* **Cách làm:**
+  * App chỉ gọi Gateway bằng khoá quyền hẹp (`GATEWAY_APP_KEY`); không gọi thẳng Supabase hay Gemini.
+  * Câu trả lời hiện dần là hiệu ứng trên app, áp cho câu đã qua kiểm chứng ở server.
+  * Để sau: chụp biên bản, giọng nói, rà soát hợp đồng, bản iOS.
 
 ### 4.3. Central AI Backend & Storage
 * **Nền tảng CSDL cốt lõi:** **PostgreSQL 17 + `pgvector`** (chạy Docker). 1 hệ CSDL duy nhất giải quyết trọn vẹn cả dữ liệu nghiệp vụ quan hệ lẫn vector embeddings, tránh phân mảnh hạ tầng.

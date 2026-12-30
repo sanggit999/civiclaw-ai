@@ -4,6 +4,8 @@ import { IncomingMessage } from 'node:http';
 export interface GatewaySecurityOptions {
   apiKey?: string;
   adminSecret?: string;
+  /** Khoá nhúng trong app mobile: chỉ gọi được `appRoutes` */
+  appKey?: string;
   corsOrigins?: string[];
   enableRateLimit?: boolean;
   rateLimitWindowMs?: number;
@@ -25,6 +27,7 @@ export interface RateLimitCheckResult {
 export interface AuthCheckResult {
   allowed: boolean;
   reason?: string;
+  status?: 401 | 403;
 }
 
 export const DEFAULT_GATEWAY_SECURITY_OPTIONS = {
@@ -34,7 +37,20 @@ export const DEFAULT_GATEWAY_SECURITY_OPTIONS = {
   expensivePaths: ['/api/v1/chat', '/api/v1/chat/stream', '/api/v1/contracts/audit'],
   publicPaths: ['/api/v1/health', '/api/v1/domains'],
   maxTrackedBuckets: 5000,
+  appRoutes: [
+    'POST /api/v1/chat/stream',
+    'POST /api/v1/search',
+    'GET /api/v1/domains',
+    'GET /api/v1/health',
+  ],
 } as const;
+
+/** Request đã xác thực bằng khoá app; controller dựa vào đây để siết đầu vào */
+const appClientRequests = new WeakSet<IncomingMessage>();
+
+export function isAppClient(req: IncomingMessage): boolean {
+  return appClientRequests.has(req);
+}
 
 export const SECURITY_RESPONSE_HEADERS: Record<string, string> = {
   'X-Content-Type-Options': 'nosniff',
@@ -76,6 +92,7 @@ export function buildGatewaySecurityOptionsFromEnv(
   return {
     apiKey: env.GATEWAY_API_KEY ?? '',
     adminSecret: env.GATEWAY_ADMIN_SECRET ?? '',
+    appKey: env.GATEWAY_APP_KEY ?? '',
     corsOrigins: parsedCors ?? ['*'],
     enableRateLimit: env.GATEWAY_ENABLE_RATE_LIMIT !== 'false',
     rateLimitWindowMs:
@@ -98,6 +115,7 @@ export function buildGatewaySecurityOptionsFromEnv(
 export class GatewaySecurityGuard {
   private apiKey: string;
   private adminSecret: string;
+  private appKey: string;
   private corsOrigins: string[];
   private enableRateLimit: boolean;
   private rateLimitWindowMs: number;
@@ -112,6 +130,11 @@ export class GatewaySecurityGuard {
   constructor(options?: GatewaySecurityOptions) {
     this.apiKey = options?.apiKey ?? '';
     this.adminSecret = options?.adminSecret ?? '';
+    this.appKey = options?.appKey ?? '';
+    // Khoá app nằm trong APK; trùng khoá quản trị là lộ toàn quyền
+    if (this.appKey && (this.appKey === this.apiKey || this.appKey === this.adminSecret)) {
+      throw new Error('GATEWAY_APP_KEY phải khác GATEWAY_API_KEY và GATEWAY_ADMIN_SECRET.');
+    }
     this.corsOrigins =
       options?.corsOrigins && options.corsOrigins.length > 0 ? options.corsOrigins : ['*'];
     this.enableRateLimit = options?.enableRateLimit ?? false;
@@ -160,7 +183,7 @@ export class GatewaySecurityGuard {
     expensiveRouteMaxRequests: number;
   } {
     return {
-      authEnabled: Boolean(this.apiKey || this.adminSecret),
+      authEnabled: Boolean(this.apiKey || this.adminSecret || this.appKey),
       rateLimitEnabled: this.enableRateLimit,
       corsOrigins: [...this.corsOrigins],
       rateLimitMaxRequests: this.rateLimitMaxRequests,
@@ -192,11 +215,7 @@ export class GatewaySecurityGuard {
   }
 
   checkAuth(req: IncomingMessage, cleanPath: string): AuthCheckResult {
-    if (req.method === 'OPTIONS' || this.publicPaths.has(cleanPath)) {
-      return { allowed: true };
-    }
-
-    if (!this.apiKey && !this.adminSecret) {
+    if (req.method === 'OPTIONS') {
       return { allowed: true };
     }
 
@@ -209,17 +228,28 @@ export class GatewaySecurityGuard {
         : undefined;
 
     const candidates = [headerApiKey, headerAdminToken, bearerToken];
-    for (const candidate of candidates) {
-      if (this.apiKey && timingSafeTokenEqual(candidate, this.apiKey)) {
-        return { allowed: true };
-      }
-      if (this.adminSecret && timingSafeTokenEqual(candidate, this.adminSecret)) {
-        return { allowed: true };
-      }
+    const matches = (secret: string) =>
+      Boolean(secret) && candidates.some((candidate) => timingSafeTokenEqual(candidate, secret));
+
+    if (matches(this.apiKey) || matches(this.adminSecret)) {
+      return { allowed: true };
+    }
+
+    if (matches(this.appKey)) {
+      appClientRequests.add(req);
+      const route = `${req.method} ${cleanPath}`;
+      return (DEFAULT_GATEWAY_SECURITY_OPTIONS.appRoutes as readonly string[]).includes(route)
+        ? { allowed: true }
+        : { allowed: false, status: 403, reason: 'Khoá ứng dụng không được phép gọi endpoint này.' };
+    }
+
+    if (this.publicPaths.has(cleanPath) || (!this.apiKey && !this.adminSecret && !this.appKey)) {
+      return { allowed: true };
     }
 
     return {
       allowed: false,
+      status: 401,
       reason: 'Thiếu hoặc sai API Key / Admin Token truy cập API Gateway.',
     };
   }
