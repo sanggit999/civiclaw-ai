@@ -13,7 +13,7 @@ import {
   extractContractCompareInput,
   isContractClauseAuditRequest,
 } from '../agent/civic-law-agent.js';
-import { formatHonestFallback } from '../agent/domain-landscape.js';
+import { formatHonestFallback, outOfScopeLabel } from '../agent/domain-landscape.js';
 import { CivicLawAgentResponse } from '../agent/types.js';
 import {
   ChatMessage,
@@ -164,7 +164,11 @@ export class ContextualRagPipeline implements IContextualRagPipeline {
         return this.saveAndReturnDirectSocialReply(effectiveSessionId, query, route.directReply);
       }
       if (route.intent === 'OUT_OF_SCOPE') {
-        const honestAnswer = formatHonestFallback(query, route.outOfScopeTopic);
+        // Tên lĩnh vực hiển thị luôn là chữ viết sẵn; chữ của LLM chỉ ghi log
+        const honestAnswer = formatHonestFallback(query, outOfScopeLabel(query, route.outOfScopeTopic));
+        if (route.outOfScopeTopic) {
+          console.info('[ContextualRagPipeline] Câu hỏi ngoài phạm vi, chủ đề:', JSON.stringify(route.outOfScopeTopic));
+        }
         try {
           await this.sessionStore.appendMessage({ sessionId: effectiveSessionId, role: 'user', content: query });
           await this.sessionStore.appendMessage({

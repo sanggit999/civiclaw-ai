@@ -28,6 +28,17 @@ export function sanitizePronoun(raw: unknown): string | undefined {
   return cleaned;
 }
 
+/** Đại từ được phép nhận từ LLM; chữ ngoài danh sách không được chèn vào câu trả lời */
+const ALLOWED_PRONOUNS: ReadonlySet<string> = new Set([
+  'anh', 'chị', 'em', 'mình', 'bạn', 'tôi', 'cô', 'chú', 'bác', 'cháu', 'con', 'ông', 'bà', 'anh/chị',
+  'cậu', 'tớ', 'thầy', 'dì', 'bố', 'mẹ', 'quý khách',
+]);
+
+export function allowedPronoun(raw: unknown): string | undefined {
+  const cleaned = sanitizePronoun(raw)?.normalize('NFC');
+  return cleaned && ALLOWED_PRONOUNS.has(cleaned.toLowerCase()) ? cleaned : undefined;
+}
+
 function hasToken(text: string, tokenPattern: string): boolean {
   const regex = new RegExp(`(?:^|[\\s,!.?~"'])(?:${tokenPattern})(?=$|[\\s,!.?~"'])`, 'i');
   return regex.test(text);
