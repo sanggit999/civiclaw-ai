@@ -24,7 +24,7 @@ Android, `minSdk` theo mặc định Flutter (24). Mã nguồn đặt tại `mob
 - Chỉ gọi gateway, không gọi thẳng Supabase hay Gemini.
 - Địa chỉ gateway và khoá app truyền lúc build (`--dart-define`), không viết trong code.
 - Trong lúc chờ, hiện tiến trình từ sự kiện `progress`.
-- Chỉ hiện dần câu trả lời **đã qua kiểm chứng trích dẫn** ở server; chạm vào để hiện hết ngay. Lịch sử cũ hiện ngay, không chạy hiệu ứng.
+- Chỉ hiện dần câu trả lời **đã qua kiểm chứng trích dẫn** ở server; chạm vào để hiện hết ngay. Lịch sử cũ hiện ngay, không chạy hiệu ứng. Chip trích dẫn chỉ hiện sau khi chữ đã hiện hết. Câu trả lời hiển thị được chữ đậm, gạch đầu dòng và tiêu đề Markdown, không lộ ký hiệu.
 - Không trả lời được thì nói rõ, không tự suy diễn.
 - Luôn hiện dòng "Thông tin tham khảo, không thay thế tư vấn pháp lý".
 

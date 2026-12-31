@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../config.dart';
+import 'answer_format.dart';
 
 /// Hiện dần câu trả lời đã kiểm chứng; chạm để hiện hết
 class TypewriterText extends StatefulWidget {
@@ -20,6 +21,10 @@ class _TypewriterTextState extends State<TypewriterText> with AutomaticKeepAlive
   @override
   bool get wantKeepAlive => true;
 
+  late final List<TextSpan> _spans = formatAnswer(widget.text);
+  /// Số ký tự nhìn thấy, không tính ký hiệu Markdown
+  late final int _length =
+      _spans.fold(0, (sum, span) => sum + span.text!.characters.length);
   Timer? _timer;
   int _shown = 0;
 
@@ -28,7 +33,7 @@ class _TypewriterTextState extends State<TypewriterText> with AutomaticKeepAlive
     super.initState();
     _timer = Timer.periodic(AppConfig.typewriterStep, (_) {
       setState(() => _shown += AppConfig.typewriterChars);
-      if (_shown >= widget.text.characters.length) _finish();
+      if (_shown >= _length) _finish();
     });
   }
 
@@ -46,10 +51,9 @@ class _TypewriterTextState extends State<TypewriterText> with AutomaticKeepAlive
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    // Cắt theo ký tự hiển thị để không xẻ đôi emoji
     return GestureDetector(
       onTap: _finish,
-      child: Text(widget.text.characters.take(_shown).toString()),
+      child: Text.rich(TextSpan(children: takeSpans(_spans, _shown))),
     );
   }
 }

@@ -51,6 +51,44 @@ void main() {
     expect(find.text(long), findsOneWidget);
   });
 
+  testWidgets('Markdown: chữ đậm, gạch đầu dòng, tiêu đề; không lộ ký hiệu khi đang chạy', (tester) async {
+    const raw = '### Mức phạt\n* Phạt **4 đến 6 triệu** đồng.\n- Còn lẻ ** giữ nguyên.';
+    const shown = 'Mức phạt\n• Phạt 4 đến 6 triệu đồng.\n• Còn lẻ ** giữ nguyên.';
+    await pumpApp(tester, apiWith((_, _) async => ok(sse('done', done(answer: raw)))));
+
+    await ask(tester, 'q');
+    // Đủ để chữ chạy tới giữa đoạn đậm
+    for (var i = 0; i < 9; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    final partial = find.descendant(
+        of: find.byKey(const Key('typewriter')), matching: find.byType(Text));
+    expect(tester.widget<Text>(partial).textSpan!.toPlainText(), isNot(contains('*')));
+    await settle(tester);
+
+    expect(find.text(shown), findsOneWidget);
+    final bold = <String>[];
+    tester.widget<Text>(find.text(shown)).textSpan!.visitChildren((span) {
+      if (span is TextSpan && span.style?.fontWeight == FontWeight.bold) bold.add(span.text!);
+      return true;
+    });
+    expect(bold, ['Mức phạt', '4 đến 6 triệu']);
+  });
+
+  testWidgets('chip trích dẫn chỉ hiện khi chữ đã chạy xong', (tester) async {
+    final long = 'Người điều khiển xe bị phạt theo quy định. ' * 20;
+    await pumpApp(tester, apiWith((_, _) async => ok(sse('done', done(answer: long)))));
+
+    await ask(tester, 'q');
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(ActionChip), findsNothing);
+
+    await tester.tap(find.byKey(const Key('typewriter')));
+    await tester.pump();
+
+    expect(find.text(citation['fullReference']!), findsOneWidget);
+  });
+
   testWidgets('cuộn đi rồi cuộn lại, hiệu ứng không chạy lại từ đầu', (tester) async {
     final old = [for (var i = 0; i < 40; i++) {'fromUser': true, 'text': 'cũ $i'}];
     final long = 'Người điều khiển xe bị phạt theo quy định. ' * 40;
@@ -64,7 +102,7 @@ void main() {
         of: find.byKey(const Key('typewriter'), skipOffstage: false),
         matching: find.byType(Text, skipOffstage: false),
         skipOffstage: false);
-    final before = tester.widget<Text>(typing).data!.length;
+    final before = tester.widget<Text>(typing).textSpan!.toPlainText().length;
 
     final position = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
     position.jumpTo(position.maxScrollExtent);
@@ -73,7 +111,8 @@ void main() {
     await tester.pump();
 
     expect(before, greaterThan(0));
-    expect(tester.widget<Text>(typing).data!.length, greaterThanOrEqualTo(before));
+    expect(tester.widget<Text>(typing).textSpan!.toPlainText().length,
+        greaterThanOrEqualTo(before));
   });
 
   testWidgets('bấm trích dẫn hiện nguyên văn', (tester) async {

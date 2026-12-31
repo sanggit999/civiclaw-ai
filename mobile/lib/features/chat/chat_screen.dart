@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../config.dart';
 import '../../data/models.dart';
 import '../../logic/find_source.dart';
+import 'answer_format.dart';
 import 'chat_view_model.dart';
 import 'source_sheet.dart';
 import 'typewriter_text.dart';
@@ -183,12 +184,15 @@ class _Message extends ConsumerWidget {
               text: message.text,
               onDone: () => ref.read(chatProvider.notifier).markShown(message),
             )
+          else if (message.fromUser)
+            Text(message.text)
           else
-            Text(message.text),
+            Text.rich(TextSpan(children: formatAnswer(message.text))),
+          // Chip chỉ hiện sau khi chữ chạy xong, để trích dẫn không đi trước câu trả lời
           Wrap(
             spacing: 8,
             children: [
-              for (final citation in message.citations)
+              for (final citation in message.animate ? const <Citation>[] : message.citations)
                 ActionChip(
                   label: Text(citation.fullReference),
                   onPressed: () => showSourceSheet(
