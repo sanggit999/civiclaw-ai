@@ -11,6 +11,8 @@ export interface OpenAiLlmConfig {
   model: string;
   timeoutMs: number;
   defaultMaxOutputTokens?: number;
+  /** Chỉ cho model suy luận: mức thấp để không tiêu hết giới hạn token trước khi trả lời */
+  reasoningEffort?: string;
   fetchFn?: typeof fetch;
 }
 
@@ -48,6 +50,7 @@ export class OpenAiCompatibleLlmProvider implements ILlmProvider {
           temperature: options?.temperature ?? DEFAULT_TEMPERATURE,
           max_tokens:
             options?.maxOutputTokens ?? this.config.defaultMaxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
+          ...(this.config.reasoningEffort && { reasoning_effort: this.config.reasoningEffort }),
         }),
         signal,
       });

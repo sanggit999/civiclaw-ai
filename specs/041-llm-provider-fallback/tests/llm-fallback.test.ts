@@ -144,6 +144,14 @@ describe('Lát 2: lỗi và cấu hình', () => {
     expect(fallback).toHaveBeenCalledTimes(1);
   });
 
+  it('LLM_FALLBACK_REASONING_EFFORT được gửi đi khi có đặt, không đặt thì không gửi', async () => {
+    const fallback = stubFallback();
+    await withLlmFallback(gemini(403), 'RAG_SYNTHESIS', { ...ENV, LLM_FALLBACK_REASONING_EFFORT: 'low' }).generate('hỏi');
+    await withLlmFallback(gemini(403), 'RAG_SYNTHESIS', ENV).generate('hỏi');
+    expect(sentBody(fallback, 0).reasoning_effort).toBe('low');
+    expect(sentBody(fallback, 1)).not.toHaveProperty('reasoning_effort');
+  });
+
   it('cắt ngoặc trích dẫn dở dang', async () => {
     stubFallback('Phạt tiền theo [Điều 7', 200, 'length');
     const result = await withLlmFallback(gemini(403), 'RAG_SYNTHESIS', ENV).generate('hỏi');

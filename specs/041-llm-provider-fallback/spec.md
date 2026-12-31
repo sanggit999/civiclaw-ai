@@ -32,6 +32,7 @@ Bot Telegram (Hermes) không bị vì có model dự phòng qua AgentRouter. Bac
 | `LLM_FALLBACK_BASE_URL` | trống (tắt) |
 | `LLM_FALLBACK_MODEL` | trống (tắt) |
 | `LLM_FALLBACK_TIMEOUT_MS` | bằng timeout của vai trò |
+| `LLM_FALLBACK_REASONING_EFFORT` | trống (không gửi); model suy luận đặt `low` để khỏi trả rỗng |
 
 Không gắn cứng nhà cung cấp nào; thiếu một trong ba biến đầu thì tính năng tắt.
 

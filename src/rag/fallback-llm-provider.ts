@@ -41,6 +41,12 @@ export function withLlmFallback(
     Number.isInteger(configured) && configured > 0 ? configured : DEFAULT_ROLE_DEFINITIONS[role].timeoutMs;
   return new FallbackLlmProvider(
     primary,
-    new OpenAiCompatibleLlmProvider({ apiKey, baseUrl, model, timeoutMs })
+    new OpenAiCompatibleLlmProvider({
+      apiKey,
+      baseUrl,
+      model,
+      timeoutMs,
+      reasoningEffort: env.LLM_FALLBACK_REASONING_EFFORT,
+    })
   );
 }
