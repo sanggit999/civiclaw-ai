@@ -23,7 +23,11 @@ export interface LegalSearchFilter {
 }
 
 export class SupabaseLegalRepository {
-  constructor(private client: SupabaseClient) {}
+  constructor(
+    private client: SupabaseClient,
+    /** Hàm tìm kiếm theo vector, đi cùng cột embedding đang dùng */
+    private matchRpc: string = 'match_legal_chunks'
+  ) {}
 
   /**
    * Nạp hàng loạt chunks vào bảng public.legal_chunks (Upsert theo id)
@@ -122,7 +126,7 @@ export class SupabaseLegalRepository {
     const filterDomain = options?.domain ? normalizeDomain(options.domain) : null;
     const embedding = options?.embedding ?? null;
 
-    const { data, error } = await this.client.rpc('match_legal_chunks', {
+    const { data, error } = await this.client.rpc(this.matchRpc, {
       query_text: queryText,
       query_embedding: embedding,
       match_count: limit,
