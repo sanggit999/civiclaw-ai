@@ -1,0 +1,36 @@
+{
+  "inScope": [
+    ["Vượt đèn đỏ xe máy bị phạt bao nhiêu?", "168/2024", "Điều 7"],
+    ["Ô tô vượt đèn đỏ thì bị phạt thế nào?", "168/2024", "Điều 6"],
+    ["Đi xe máy không đội mũ bảo hiểm phạt mấy tiền?", "168/2024", "Điều 7"],
+    ["Uống rượu rồi lái xe máy bị xử lý ra sao?", "168/2024", "Điều 7"],
+    ["Công ty được cho thử việc tối đa bao lâu?", "45/2019", "Điều 25"],
+    ["Lương trong thời gian thử việc được tính thế nào?", "45/2019", "Điều 26"],
+    ["Một năm người đi làm được nghỉ phép bao nhiêu ngày?", "45/2019", "Điều 113"],
+    ["Sếp bắt làm thêm giờ thì giới hạn là bao nhiêu?", "45/2019", "Điều 107"],
+    ["Tôi muốn nghỉ việc thì phải báo trước bao nhiêu ngày?", "45/2019", "Điều 35"],
+    ["Bao nhiêu tuổi thì được nghỉ hưu?", "45/2019", "Điều 169"],
+    ["Nghỉ việc thì có được trợ cấp thôi việc không?", "45/2019", "Điều 46"],
+    ["Rút bảo hiểm xã hội một lần cần điều kiện gì?", "41/2024", "Điều 70"],
+    ["Đặt cọc mua nhà rồi bên bán đổi ý thì sao?", "91/2015", "Điều 328"],
+    ["Cho bạn vay tiền lấy lãi tối đa bao nhiêu phần trăm?", "91/2015", "Điều 468"],
+    ["Bố mất không để lại di chúc thì ai được hưởng tài sản?", "91/2015", "Điều 651"],
+    ["Chủ nhà có được tự ý lấy lại nhà đang cho thuê không?", "27/2023", "Điều 172"],
+    ["Khi nào Nhà nước được thu hồi đất để làm dự án công cộng?", "31/2024", "Điều 79"],
+    ["Bị thu hồi đất thì cần điều kiện gì để được đền bù?", "31/2024", "Điều 95"],
+    ["Bao nhiêu tuổi thì được thi bằng lái ô tô?", "36/2024", "Điều 59"],
+    ["vuot den do xe may phat bn", "168/2024", "Điều 7"]
+  ],
+  "outOfScope": [
+    "Cách nấu phở bò ngon?",
+    "Giá vàng hôm nay bao nhiêu?",
+    "Thủ tục đăng ký nhãn hiệu độc quyền",
+    "Thuế thu nhập cá nhân khi trúng xổ số",
+    "Quy định về nuôi thú cưng tại chung cư",
+    "Thủ tục xin visa du học Mỹ",
+    "Đội tuyển Việt Nam đá trận tiếp theo khi nào?",
+    "Mức phạt khi vứt rác ra đường",
+    "Điều kiện thành lập công ty cổ phần",
+    "Thủ tục ly hôn đơn phương"
+  ]
+}

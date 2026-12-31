@@ -3,8 +3,8 @@ import 'dotenv/config';
 import { createClient } from '@supabase/supabase-js';
 import { readAllProcessedChunks } from './upload-chunks-to-supabase.mjs';
 import { GeminiEmbeddingProvider } from '../dist/rag/gemini-embedding-provider.js';
-import { ModelRegistry } from '../dist/rag/model-registry.js';
-import { toSupabaseLegalRow } from '../dist/storage/types.js';
+import { createEmbeddingSetup } from '../dist/rag/embedding-setup.js';
+import { backfillEmbeddings } from '../dist/storage/embedding-backfill.js';
 
 function getNumericArg(flagPrefix, defaultVal) {
   const hit = process.argv.find((a) => a.startsWith(flagPrefix));
@@ -13,52 +13,29 @@ function getNumericArg(flagPrefix, defaultVal) {
   return Number.isFinite(val) && val > 0 ? val : defaultVal;
 }
 
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function fetchMissingEmbeddingIds(supabase) {
-  const missingIds = new Set();
-  const pageSize = 1000;
-  let offset = 0;
-
-  while (true) {
-    const { data, error } = await supabase
-      .from('legal_chunks')
-      .select('id')
-      .is('embedding', null)
-      .range(offset, offset + pageSize - 1);
-
-    if (error) {
-      throw new Error(`Lỗi đọc danh sách chunk thiếu embedding: ${error.message}`);
-    }
-    if (!data || data.length === 0) break;
-
-    for (const row of data) {
-      missingIds.add(row.id);
-    }
-    if (data.length < pageSize) break;
-    offset += pageSize;
-  }
-
-  return missingIds;
-}
-
 async function main() {
   const isDryRun = process.argv.includes('--dry-run');
   const limit = getNumericArg('--limit=', 0);
-  const batchSize = Math.min(100, getNumericArg('--batch=', 50));
-  const delayMs = getNumericArg('--delay=', 500);
 
   const chunks = await readAllProcessedChunks();
   console.log(`📦 Tổng số chunks local: ${chunks.length}`);
 
-  const registry = new ModelRegistry({ apiKey: process.env.GEMINI_API_KEY });
-  const embConfig = registry.getEmbeddingConfig();
-  console.log(`🧠 Embedding Model: ${embConfig.modelName} (${embConfig.dimensions}d)`);
+  const embedding = createEmbeddingSetup(
+    process.env,
+    (modelName, dimensions) =>
+      new GeminiEmbeddingProvider({
+        apiKey: process.env.GEMINI_API_KEY,
+        modelName,
+        dimensions,
+        batchSize: 50,
+        maxRetries: 5,
+        retryBaseDelayMs: 2000,
+      })
+  );
+  console.log(`🧠 Embedding Model: ${embedding.modelName} (${embedding.dimensions}d) → cột ${embedding.column}`);
 
-  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.GEMINI_API_KEY) {
-    console.error('❌ Thiếu SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY hoặc GEMINI_API_KEY trong .env.');
+  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY || !embedding.provider) {
+    console.error('❌ Thiếu SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY hoặc khoá của nhà cung cấp embedding trong .env.');
     process.exit(1);
   }
 
@@ -66,63 +43,31 @@ async function main() {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  const missingIds = await fetchMissingEmbeddingIds(supabase);
-  console.log(`🔍 Số chunks còn thiếu embedding trên Supabase: ${missingIds.size}`);
-
-  let targetChunks = chunks.filter((c) => missingIds.has(c.id));
-  if (limit > 0) {
-    targetChunks = targetChunks.slice(0, limit);
-  }
-
-  if (targetChunks.length === 0) {
-    console.log('✅ Toàn bộ kho luật trên Supabase đã có embedding đầy đủ!');
-    return;
-  }
-
   if (isDryRun) {
-    console.log(`🔍 [DRY RUN] Sẽ backfill ${targetChunks.length} chunks theo lô ${batchSize} (delay ${delayMs}ms).`);
+    const { count } = await supabase
+      .from('legal_chunks')
+      .select('id', { count: 'exact', head: true })
+      .is(embedding.column, null);
+    console.log(`🔍 [DRY RUN] Còn ${count} chunks thiếu vector ở cột ${embedding.column}.`);
     return;
   }
 
-  const embedder = new GeminiEmbeddingProvider({
-    apiKey: process.env.GEMINI_API_KEY,
-    modelName: embConfig.modelName,
-    dimensions: embConfig.dimensions,
-    batchSize,
-    maxRetries: 5,
-    retryBaseDelayMs: 2000,
-  });
-
+  // Model local không có hạn mức nên không cần nghỉ giữa các lô
+  const isLocal = embedding.column === 'embedding_local';
   const startedAt = Date.now();
-  let updated = 0;
-
-  for (let i = 0; i < targetChunks.length; i += batchSize) {
-    const slice = targetChunks.slice(i, i + batchSize);
-    const items = slice.map((c) => ({
-      title: c.fullReference,
-      text: `${c.fullReference}\n${c.content}`.slice(0, 6000),
-    }));
-
-    const vectors = await embedder.embedDocuments(items);
-    const rows = slice.map((chunk, idx) => toSupabaseLegalRow(chunk, vectors[idx]));
-
-    const { error } = await supabase
-      .from('legal_chunks')
-      .upsert(rows, { onConflict: 'id' });
-
-    if (error) {
-      throw new Error(`Lỗi upsert batch ở vị trí ${i}: ${error.message}`);
-    }
-
-    updated += slice.length;
-    const pct = ((updated / targetChunks.length) * 100).toFixed(1);
-    const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(1);
-    console.log(`⏳ Backfill tiến độ: ${updated}/${targetChunks.length} (${pct}%) • ${elapsedSec}s`);
-
-    if (i + batchSize < targetChunks.length && delayMs > 0) {
-      await sleep(delayMs);
-    }
-  }
+  const updated = await backfillEmbeddings({
+    client: supabase,
+    provider: embedding.provider,
+    column: embedding.column,
+    chunks,
+    limit,
+    batchSize: Math.min(100, getNumericArg('--batch=', isLocal ? 16 : 50)),
+    delayMs: isLocal ? 0 : getNumericArg('--delay=', 500),
+    onProgress: (done, total) => {
+      const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(0);
+      console.log(`⏳ Backfill tiến độ: ${done}/${total} (${((done / total) * 100).toFixed(1)}%) • ${elapsedSec}s`);
+    },
+  });
 
   console.log(`✅ Hoàn tất backfill ${updated} vector embeddings lên Supabase!`);
 }

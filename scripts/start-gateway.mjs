@@ -10,6 +10,7 @@ import {
 import { ModelRegistry } from '../dist/rag/model-registry.js';
 import { withLlmFallback } from '../dist/rag/fallback-llm-provider.js';
 import { GeminiEmbeddingProvider } from '../dist/rag/gemini-embedding-provider.js';
+import { createEmbeddingSetup } from '../dist/rag/embedding-setup.js';
 import { RegexCitationVerifier } from '../dist/rag/citation-verifier.js';
 import { ContextualRagPipeline } from '../dist/session/pipeline.js';
 import { CivicLawAgent } from '../dist/agent/civic-law-agent.js';
@@ -90,20 +91,22 @@ async function bootstrap() {
     geminiSynthesisLlm.setDefaultMaxOutputTokens(searchSettings.llmMaxOutputTokens);
   }
   const roleStates = modelRegistry.getAllCircuitStates();
-  const embeddingMeta = modelRegistry.getEmbeddingConfig();
 
   const sharedCacheConfig = resolveRagCacheConfig();
   const cacheStore = createCacheStoreFromEnv(sharedCacheConfig);
-  const legalRepo = supabase ? new SupabaseLegalRepository(supabase) : undefined;
-  const embeddingProvider = process.env.GEMINI_API_KEY
-    ? new GeminiEmbeddingProvider({
+  // EMBEDDING_PROVIDER=ollama: vector tạo trên máy, không gửi cho dịch vụ embedding ngoài (spec 045)
+  const embedding = createEmbeddingSetup(
+    process.env,
+    (modelName, dimensions) =>
+      new GeminiEmbeddingProvider({
         apiKey: process.env.GEMINI_API_KEY,
-        modelName: embeddingMeta.modelName,
-        dimensions: embeddingMeta.dimensions,
+        modelName,
+        dimensions,
         cacheStore,
         cacheConfig: sharedCacheConfig,
       })
-    : undefined;
+  );
+  const legalRepo = supabase ? new SupabaseLegalRepository(supabase, embedding.matchRpc) : undefined;
 
   let embeddedChunkCount = 0;
   if (supabase) {
@@ -111,17 +114,22 @@ async function bootstrap() {
       const { count } = await supabase
         .from('legal_chunks')
         .select('id', { count: 'exact', head: true })
-        .not('embedding', 'is', null);
+        .not(embedding.column, 'is', null);
       embeddedChunkCount = count ?? 0;
     } catch (err) {
       console.warn('⚠️ Không thể đếm embedded chunks khi khởi động Gateway:', err?.message || err);
     }
   }
 
-  const retriever = new HybridLegalRetriever(searchEngine, legalRepo, embeddingProvider);
+  const retriever = new HybridLegalRetriever(
+    searchEngine,
+    legalRepo,
+    embedding.provider,
+    embedding.retrieverConfig
+  );
   const gapRecorder = createGatewayGapRecorder(supabase, searchEngine.getGapQueue());
   console.log(
-    `🧠 Phân bổ Model theo vai trò: Router=${roleStates.ROUTER_REWRITE.modelName} | Synthesis=${roleStates.RAG_SYNTHESIS.modelName} | Auditor=${roleStates.CONTRACT_AUDITOR.modelName} | Embed=${embeddingMeta.modelName} (${embeddingMeta.dimensions}d, ${embeddedChunkCount}/${chunks.length} vectors)`
+    `🧠 Phân bổ Model theo vai trò: Router=${roleStates.ROUTER_REWRITE.modelName} | Synthesis=${roleStates.RAG_SYNTHESIS.modelName} | Auditor=${roleStates.CONTRACT_AUDITOR.modelName} | Embed=${embedding.modelName} (${embedding.dimensions}d, ${embeddedChunkCount}/${chunks.length} vectors)`
   );
   const citationVerifier = new RegexCitationVerifier();
 
@@ -218,8 +226,8 @@ async function bootstrap() {
       getCircuitState: () => modelRegistry.getCircuitState('RAG_SYNTHESIS'),
       getRoleCircuitStates: () => modelRegistry.getAllCircuitStates(),
       embeddingModel: {
-        modelName: embeddingMeta.modelName,
-        dimensions: embeddingMeta.dimensions,
+        modelName: embedding.modelName,
+        dimensions: embedding.dimensions,
       },
       embeddedChunkCount,
     },

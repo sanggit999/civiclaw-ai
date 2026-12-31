@@ -69,7 +69,7 @@ export function normalizeDomain(domain) {
   return 'OTHER';
 }
 
-export function toSupabaseRow(chunk, resetEmbeddings = false) {
+export function toSupabaseRow(chunk, resetEmbeddings = false, embeddingColumn = 'embedding') {
   const row = {
     id: chunk.id,
     doc_number: chunk.docNumber,
@@ -83,7 +83,8 @@ export function toSupabaseRow(chunk, resetEmbeddings = false) {
     keywords: chunk.keywords || [],
   };
   if (resetEmbeddings) {
-    row.embedding = null;
+    // Chỉ xoá vector của nhà cung cấp đang dùng, cột còn lại giữ nguyên
+    row[embeddingColumn] = null;
   }
   return row;
 }
@@ -95,6 +96,14 @@ async function main() {
   const onlyDoc = onlyDocArg ? onlyDocArg.slice('--only-doc='.length).trim() : null;
 
   console.log('🚀 [CivicLaw AI] Bắt đầu tiến trình nạp dữ liệu điều luật vào Supabase...');
+
+  // Cột cần xoá theo EMBEDDING_PROVIDER; chỉ cần bản build khi có --reset-embeddings
+  let embeddingColumn;
+  if (resetEmbeddings) {
+    const { createEmbeddingSetup } = await import('../dist/rag/embedding-setup.js');
+    embeddingColumn = createEmbeddingSetup(process.env, () => undefined).column;
+    console.log(`♻️ Sẽ xoá vector ở cột ${embeddingColumn}; chạy backfill:embeddings sau khi nạp.`);
+  }
 
   // 1. Đọc toàn bộ chunks từ data/processed/
   let chunks = await readAllProcessedChunks();
@@ -111,7 +120,7 @@ async function main() {
 
   if (isDryRun) {
     console.log(`🔍 [DRY RUN] Kiểm tra cấu trúc:`);
-    const sampleRow = toSupabaseRow(chunks[0], resetEmbeddings);
+    const sampleRow = toSupabaseRow(chunks[0], resetEmbeddings, embeddingColumn);
     console.log('Mẫu bản ghi hợp lệ:', JSON.stringify(sampleRow, null, 2));
     console.log(`✅ [DRY RUN] Dự kiến chia thành ${Math.ceil(chunks.length / BATCH_SIZE)} lô (${BATCH_SIZE} records/lô).`);
     return;
@@ -142,7 +151,7 @@ async function main() {
   for (let i = 0; i < chunks.length; i += BATCH_SIZE) {
     const batchIndex = Math.floor(i / BATCH_SIZE) + 1;
     const batchChunks = chunks.slice(i, i + BATCH_SIZE);
-    const rows = batchChunks.map((c) => toSupabaseRow(c, resetEmbeddings));
+    const rows = batchChunks.map((c) => toSupabaseRow(c, resetEmbeddings, embeddingColumn));
 
     const { error } = await client
       .from('legal_chunks')
