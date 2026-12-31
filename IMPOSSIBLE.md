@@ -59,7 +59,9 @@ Làm lần lượt, mỗi mục một spec. "Kiểm chứng" theo quy ước đ�
 | D1 | ~~Xác thực của web admin chưa đủ chặt~~ Đã sửa ở spec 040 | Bảo mật | Test và review |
 | D2 | ~~Web admin còn trả thông báo lỗi gốc~~ Đã sửa ở spec 040 | Bảo mật | Test và review |
 | D3 | `/api/v1/search` nhận `mode: "admin"` từ người gọi và bỏ qua ngưỡng; tra cứu qua `/mcp` không áp ngưỡng | Chốt căn cứ | Đọc code (reviewer 038) |
-| D4 | Tra cứu không ra kết quả chỉ ghi vào RAM, không tới `/gaps` | Mất dữ liệu | Đọc code |
+| D4 | ~~Tra cứu không ra kết quả chỉ ghi vào RAM, không tới `/gaps`~~ Đã sửa ở spec 042 | Mất dữ liệu | Đọc code |
+| D9 | Đoạn hợp đồng dán vào ô tra cứu vẫn có thể được gửi tới dịch vụ embedding: bộ tra cứu lai chạy trước khi nhận diện hợp đồng | Riêng tư | Đọc code (reviewer 042), chưa chạy thử |
+| D10 | Tra cứu qua `/mcp` không ghi câu hỏi nhưng vẫn trả thông báo "đã ghi nhận" | Thông báo sai | Đọc code (reviewer 042) |
 | D5 | Cache cũ sống lại sau khi restart (mục A2) | Dữ liệu cũ | Đọc code |
 | D6 | Chưa kiểm nội dung câu trả lời so với nguồn; chỉ kiểm trích dẫn | Chất lượng, việc lớn | Đọc code |
 | D7 | Test báo xanh khi chạy từ `d:\` (mục A1) | Chốt chặn | Đã chạy |

@@ -72,12 +72,17 @@ export const DEFAULT_STOP_WORDS = new Set([
 /**
  * Mẫu thông điệp phản hồi chuẩn hóa cho người dùng
  */
+const NOT_FOUND_MESSAGE =
+  'Hệ thống chưa tìm thấy căn cứ pháp lý trong 7 văn bản luật hiện hành để trả lời câu hỏi này một cách chính xác tuyệt đối.';
+
 export const SEARCH_MESSAGES = {
   SUCCESS: 'Tìm thấy căn cứ pháp lý phù hợp trong kho văn bản.',
   QUERY_TOO_SHORT: 'Vui lòng nhập câu hỏi pháp lý cụ thể hơn để hệ thống tra cứu chính xác.',
+  /** Dùng khi câu hỏi không được lưu */
+  NOT_FOUND: NOT_FOUND_MESSAGE,
+  /** Chỉ dùng khi câu hỏi thật sự đã vào hàng đợi */
   NOT_FOUND_FALLBACK:
-    'Hệ thống chưa tìm thấy căn cứ pháp lý trong 7 văn bản luật hiện hành để trả lời câu hỏi này một cách chính xác tuyệt đối. ' +
-    'Câu hỏi đã được tự động ghi nhận vào hàng đợi để Quản trị viên cập nhật bổ sung văn bản luật.',
+    `${NOT_FOUND_MESSAGE} Câu hỏi đã được tự động ghi nhận vào hàng đợi để Quản trị viên cập nhật bổ sung văn bản luật.`,
 };
 
 /**

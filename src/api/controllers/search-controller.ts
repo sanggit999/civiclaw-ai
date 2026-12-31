@@ -11,6 +11,8 @@ import {
 import { HybridLegalRetriever } from '../../search/hybrid-retriever.js';
 import { LoadedSearchSettings, SearchMode } from '../../search/types.js';
 import { bumpCorpusVersion, RagCacheConfig } from '../../cache/types.js';
+import { createGatewayGapRecorder } from '../../rag/pipeline.js';
+import { isPastedContract } from '../../session/pipeline.js';
 import { SupabaseLegalRepository } from '../../storage/supabase-legal-repo.js';
 import {
   appMaxQueryLength,
@@ -31,6 +33,10 @@ export interface SearchRequestBody {
   useSemantic?: boolean;
 }
 
+/** Chỉ nói "đã ghi nhận" khi câu hỏi thật sự đã được lưu */
+const notFoundMessage = (logged: boolean): string =>
+  logged ? SEARCH_MESSAGES.NOT_FOUND_FALLBACK : SEARCH_MESSAGES.NOT_FOUND;
+
 /**
  * Controller xử lý tra cứu điều luật & danh mục lĩnh vực pháp lý
  */
@@ -41,6 +47,7 @@ export class SearchController {
   private hybridRetriever?: HybridLegalRetriever;
   private onConfigReloaded?: (settings: LoadedSearchSettings) => void;
   private cacheConfig?: Required<RagCacheConfig>;
+  private dbClient?: SupabaseClient;
 
   constructor(
     private searchEngine: LegalSearchEngine,
@@ -56,7 +63,25 @@ export class SearchController {
     this.onConfigReloaded = onConfigReloaded;
     this.cacheConfig = cacheConfig;
     if (supabaseClient && typeof (supabaseClient as SupabaseClient).rpc === 'function') {
-      this.legalRepo = new SupabaseLegalRepository(supabaseClient as SupabaseClient);
+      this.dbClient = supabaseClient as SupabaseClient;
+      this.legalRepo = new SupabaseLegalRepository(this.dbClient);
+    }
+  }
+
+  /**
+   * Đưa câu tra cứu không có căn cứ vào hàng đợi của Admin. Trả true chỉ khi đã lưu.
+   * Lỗi ghi không được làm hỏng tra cứu, và log không chứa nội dung câu hỏi.
+   */
+  private async recordGap(query: string, body: SearchRequestBody): Promise<boolean> {
+    // Đang lọc trong một văn bản, hoặc dán hợp đồng: không phải khoảng trống của kho
+    if (body.docNumber || isPastedContract(query)) return false;
+    try {
+      // Cùng bộ ghi với chat: có Supabase thì ghi unresolved_queries, không thì ghi RAM
+      const recorder = createGatewayGapRecorder(this.dbClient, this.searchEngine.getGapQueue());
+      return Boolean(await recorder.recordQuery(query, body.domain));
+    } catch {
+      console.warn('[Search] Không ghi được câu hỏi vào hàng đợi khoảng trống');
+      return false;
     }
   }
 
@@ -146,11 +171,8 @@ export class SearchController {
           mode === 'admin'
             ? hybridOut.results.length > 0
             : hybridOut.topScore >= threshold && hybridOut.results.length > 0;
-        let loggedToKnowledgeGap = false;
-        if (!isFound && mode === 'citizen') {
-          this.searchEngine.getGapQueue().logQuery(queryText);
-          loggedToKnowledgeGap = true;
-        }
+        const loggedToKnowledgeGap =
+          !isFound && mode === 'citizen' && (await this.recordGap(queryText, body));
 
         const offset = (page - 1) * limit;
         const visibleResults =
@@ -167,7 +189,7 @@ export class SearchController {
             limit,
             searchMode: 'search',
             retrievalMode: hybridOut.retrievalMode,
-            message: isFound ? SEARCH_MESSAGES.SUCCESS : SEARCH_MESSAGES.NOT_FOUND_FALLBACK,
+            message: isFound ? SEARCH_MESSAGES.SUCCESS : notFoundMessage(loggedToKnowledgeGap),
             loggedToKnowledgeGap,
           },
         });
@@ -181,12 +203,28 @@ export class SearchController {
         limit: body.limit,
         page: body.page ?? 1,
         mode,
-        skipGapLogging: mode === 'admin',
+        // Controller tự ghi để câu hỏi tới được DB
+        skipGapLogging: true,
       });
+
+      const isGap =
+        mode === 'citizen' &&
+        !result.isFound &&
+        result.searchMode === 'search' &&
+        result.message !== SEARCH_MESSAGES.QUERY_TOO_SHORT;
+
+      const loggedToKnowledgeGap = isGap && (await this.recordGap(queryText, body));
 
       sendJson(res, 200, {
         success: true,
-        data: result,
+        data: {
+          ...result,
+          // Engine không biết câu hỏi có được lưu hay không, nên đặt lại thông báo ở đây
+          ...(result.message === SEARCH_MESSAGES.NOT_FOUND_FALLBACK
+            ? { message: notFoundMessage(loggedToKnowledgeGap) }
+            : {}),
+          loggedToKnowledgeGap,
+        },
       });
     } catch (err: unknown) {
       sendInternalError(res, 'SEARCH_ENGINE_ERROR', err);

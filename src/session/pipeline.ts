@@ -46,6 +46,11 @@ function hasPastedClause(text: string): boolean {
   );
 }
 
+/** Người dùng dán nội dung hợp đồng để nhờ xem: không gửi ra ngoài, không lưu */
+export function isPastedContract(text: string): boolean {
+  return isContractClauseAuditRequest(text) && hasPastedClause(text);
+}
+
 export interface IContextualRagPipeline {
   chat(request: ContextualRagRequest): Promise<ContextualRagResponse>;
   getAgent?(): CivicLawAgent;
@@ -192,8 +197,7 @@ export class ContextualRagPipeline implements IContextualRagPipeline {
     if (
       !allowContractTools &&
       this.config.keepContractTurnsFromLlm &&
-      isContractClauseAuditRequest(query) &&
-      hasPastedClause(query)
+      isPastedContract(query)
     ) {
       return this.saveAndReturnDirectSocialReply(
         effectiveSessionId,

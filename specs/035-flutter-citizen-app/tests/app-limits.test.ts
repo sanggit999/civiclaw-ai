@@ -65,7 +65,8 @@ describe('Spec 035: giới hạn khách app', () => {
 
     await (await post('/api/v1/search', { query: 'đèn đỏ', mode: 'admin' })).text();
 
-    expect(search.mock.calls[0]).toMatchObject([{ mode: 'citizen', skipGapLogging: false }]);
+    // Việc ghi khoảng trống do controller làm (spec 042 kiểm riêng), engine không tự ghi
+    expect(search.mock.calls[0]).toMatchObject([{ mode: 'citizen', skipGapLogging: true }]);
   });
 
   it('khoá app không duyệt kho được bằng query rỗng', async () => {
