@@ -356,13 +356,17 @@ export class CivicLawMcpHandler {
         content: r.chunk.content,
         score: Number(r.score.toFixed(4)),
       }));
-      itemCount = items.length;
+      // Cùng ngưỡng với tra cứu REST: dưới ngưỡng thì không đưa đoạn luật cho agent trích dẫn
+      const threshold = this.deps.searchEngine.getConfig().defaultConfidenceThreshold;
+      const isFound = items.length > 0 && !res.queryTooShort && res.topScore >= threshold;
+      itemCount = isFound ? items.length : 0;
       payload = {
-        isFound: items.length > 0 && !res.queryTooShort,
+        isFound,
         outOfScope: false,
         retrievalMode: res.retrievalMode || 'hybrid_pgvector',
         topScore: Number(res.topScore.toFixed(4)),
-        chunks: items,
+        ...(isFound ? {} : { message: SEARCH_MESSAGES.NOT_FOUND }),
+        chunks: isFound ? items : [],
       };
     } else {
       const res = this.deps.searchEngine.search({
