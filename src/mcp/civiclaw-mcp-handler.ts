@@ -8,6 +8,7 @@ import {
 } from '../agent/domain-landscape.js';
 import { ContractCategory } from '../contract/types.js';
 import { guessDomain } from '../search/gap-queue.js';
+import { SEARCH_MESSAGES } from '../search/engine.js';
 import { normalizeDomain } from '../storage/types.js';
 import { createGapRecorderFromQueue } from '../rag/pipeline.js';
 import {
@@ -385,7 +386,9 @@ export class CivicLawMcpHandler {
         outOfScope: false,
         retrievalMode: 'lexical',
         topScore: Number(res.topScore.toFixed(4)),
-        message: res.message,
+        // Công cụ này không ghi hàng đợi, nên không được nói là đã ghi nhận
+        message:
+          res.message === SEARCH_MESSAGES.NOT_FOUND_FALLBACK ? SEARCH_MESSAGES.NOT_FOUND : res.message,
         chunks: items,
       };
     }
