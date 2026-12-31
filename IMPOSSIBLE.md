@@ -1,6 +1,6 @@
 # IMPOSSIBLE.md: Việc làm hỏng, chưa làm được, đang sai logic
 
-Cập nhật: 30/12/2026, tại commit `10dcebe`. Mục A, B, C ghi theo lần rà ngày 29/12; việc cần làm tiếp ở mục D.
+Cập nhật: 01/01/2027, tại commit `023cbf9` (mục D, E). Mục A đến C giữ theo lần cập nhật 30/12/2026. Mục A, B, C ghi theo lần rà ngày 29/12; việc cần làm tiếp ở mục D.
 
 - **Prompt** được trích nguyên văn (giữ cả lỗi gõ) từ lịch sử Antigravity trên máy dev, ngày ghi theo giờ UTC.
 - Mục ghi "không có prompt riêng" là lỗi phát hiện khi rà soát, không phải do một yêu cầu cụ thể.
@@ -65,17 +65,32 @@ Làm lần lượt, mỗi mục một spec. "Kiểm chứng" theo quy ước đ�
 | D5 | Cache cũ sống lại sau khi restart (mục A2); cache MCP trả kết quả mà không kiểm lại ngưỡng (reviewer 044) | Dữ liệu cũ | Đọc code |
 | D6 | Chưa kiểm nội dung câu trả lời so với nguồn; chỉ kiểm trích dẫn | Chất lượng, việc lớn | Đọc code |
 | D7 | Test báo xanh khi chạy từ `d:\` (mục A1) | Chốt chặn | Đã chạy |
-| D8 | Embedding mới 22% (mục B1), phụ thuộc quota | Dữ liệu | Theo lần kiểm 29/12 |
+| D8 | ~~Embedding mới 22% (mục B1), phụ thuộc quota~~ Đã sửa ở spec 045: bge-m3 chạy local, đủ 8.666/8.666 ở cột `embedding_local` | Dữ liệu | Test, review, đo trên DB thật |
 
 Việc nhỏ, gộp khi tiện:
 
 - Web admin: đăng nhập chưa giới hạn số lần thử; `sessions`, `stats` trả dữ liệu giả khi DB lỗi (reviewer 040).
 - `/mcp` còn trả lỗi gốc (hồ sơ người dùng, body sai).
-- `civic-law-agent.ts` còn câu trả lời mẫu viết cứng dữ liệu luật, dùng khi không có RAG pipeline.
+- `civic-law-agent.ts` còn câu trả lời mẫu viết cứng dữ liệu luật, dùng khi không có RAG pipeline. Số liệu trong đó sai: vượt đèn đỏ xe máy ghi 800.000 đến 1.000.000 đồng tại Điểm đ Khoản 3 Điều 6, trong khi kho luật là 4 đến 6 triệu tại Điểm c Khoản 7 Điều 7.
+- Spec 045 (mức Minor): cache không phân biệt nhà cung cấp embedding; `run-eval.mjs` bỏ qua `EMBEDDING_PROVIDER`; Ollama treo thì mỗi câu chờ 30 giây; lỗi khi đếm vector bị nuốt.
 - Chat không đọc cache câu trả lời (reviewer 038, chưa tự kiểm).
 - Tên lĩnh vực ngoài phạm vi: từ khoá thắng phân loại, có thể gán nhầm; danh sách nhãn lặp ở prompt và code.
 
 **Chưa nghiệm thu thật:** spec 036 đến 040 mới qua test và review, chưa chạy gateway với Gemini và DB thật.
+
+## E. Đã thử nhưng không đưa vào (01/01/2027)
+
+Mục tiêu chung: giảm số câu đúng bị báo "chưa đủ căn cứ" ở `/api/v1/search`. Người dùng chọn giữ logic đang có (ngưỡng tương đồng 0,72, không reranker). Code của hai thử nghiệm đã bỏ.
+
+| # | Thử nghiệm | Kết quả | Vì sao không đưa vào |
+|---|---|---|---|
+| E1 | Reranker `bge-reranker-v2-m3` chạy bằng `llama-server` (spec 046) | Trả lời được tăng từ 7/30 lên 17/30, lọt ngoài phạm vi 0/20 | Review FAIL: quá thời gian chờ khi nhiều request hoặc câu dài, server có lúc hỏng tới khi khởi động lại, kết quả lỗi bị cache. Đã sửa nhưng chưa review lại. Thêm một tiến trình phải chạy. Ngưỡng và tiêu chí được chọn sau khi xem số đo |
+| E2 | Hạ ngưỡng tương đồng xuống 0,68 (spec 047) | Trả lời được tăng từ 26/81 lên 44/81 | Review FAIL: trả sai căn cứ. "Mức trợ cấp thất nghiệp được tính thế nào?" (độ tương đồng 0,707) nhận điều về trợ cấp mất việc và thôi việc |
+
+Rút ra:
+- Ngưỡng 0,72 chỉ cách câu ngoài kho ở E2 khoảng 0,013. Không nên hạ.
+- Đoạn "Đo" của spec 045 nên đọc kèm ghi chú: "Mức phạt khi vứt rác ra đường" không hẳn ngoài phạm vi, vì Nghị định 168/2024 Điều 17 phạt người điều khiển ô tô đổ rác ra đường.
+- Còn chưa đo: chat (có LLM viết lại câu hỏi) trả đúng bao nhiêu phần trăm câu hỏi đời thường. Mới thử 2 câu về vượt đèn đỏ, đều đúng.
 
 ## Phạm vi của tài liệu
 
