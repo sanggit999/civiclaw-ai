@@ -33,7 +33,7 @@ const CONTRACT_NOT_SUPPORTED_MESSAGE =
 const MIN_PASTED_CLAUSE_CHARS = 30;
 
 /** Phân biệt dán nội dung hợp đồng với câu hỏi luật có nhắc tới hợp đồng */
-function hasPastedClause(text: string): boolean {
+export function hasPastedClause(text: string): boolean {
   const afterColon = text.slice(text.indexOf(':') + 1).trim();
   // Bỏ dấu để bắt cả chữ gõ không dấu và Unicode tổ hợp (dán từ PDF, macOS)
   const plain = removeVietnameseDiacritics(text);

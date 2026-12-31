@@ -12,7 +12,7 @@ import { HybridLegalRetriever } from '../../search/hybrid-retriever.js';
 import { LoadedSearchSettings, SearchMode } from '../../search/types.js';
 import { bumpCorpusVersion, RagCacheConfig } from '../../cache/types.js';
 import { createGatewayGapRecorder } from '../../rag/pipeline.js';
-import { isPastedContract } from '../../session/pipeline.js';
+import { hasPastedClause, isPastedContract } from '../../session/pipeline.js';
 import { SupabaseLegalRepository } from '../../storage/supabase-legal-repo.js';
 import {
   appMaxQueryLength,
@@ -134,6 +134,8 @@ export class SearchController {
         Boolean(this.hybridRetriever) &&
         Boolean(queryText) &&
         !body.docNumber &&
+        // Đoạn văn bản dán vào chỉ tra theo từ khoá trong gateway, không gửi cho dịch vụ embedding
+        !hasPastedClause(queryText) &&
         (mode === 'citizen' || body.useSemantic === true);
 
       if (shouldUseHybrid && this.hybridRetriever) {
