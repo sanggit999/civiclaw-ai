@@ -72,6 +72,8 @@ export interface ContextualRagRequest {
   query: string;
   domain?: string;
   confidenceThreshold?: number;
+  /** false với người gọi công khai: không cho chat chạm công cụ hợp đồng */
+  allowContractTools?: boolean;
   onProgress?: (event: AgentProgressEvent) => void;
 }
 
@@ -95,6 +97,8 @@ export interface SessionConfig {
   maxHistoryTurns: number;             // Số lượng tin nhắn gần nhất đưa vào context (mặc định: 6 = 3 cặp hỏi-đáp)
   defaultSessionTitle: string;         // 'Phiên tư vấn pháp luật'
   condensationPromptTemplate: string;  // Mẫu chỉ dẫn tái tạo câu hỏi cho LLM
+  /** Bật khi có LLM bên thứ ba: lượt hỏi về hợp đồng không được đưa vào lịch sử gửi cho LLM */
+  keepContractTurnsFromLlm?: boolean;
 }
 
 /**

@@ -132,10 +132,11 @@ export class HttpRouter {
     // 3. Kiểm tra Xác thực API Key / Admin Token (nếu cấu hình)
     const authCheck = this.securityGuard.checkAuth(req, cleanPath);
     if (!authCheck.allowed) {
+      const status = authCheck.status ?? 401;
       sendError(
         res,
-        401,
-        'UNAUTHORIZED',
+        status,
+        status === 403 ? 'FORBIDDEN' : 'UNAUTHORIZED',
         authCheck.reason || 'Không có quyền truy cập API Gateway.'
       );
       return;

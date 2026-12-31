@@ -120,6 +120,8 @@ YÊU CẦU:
  */
 export interface CivicLawAgentRequest {
   query: string;
+  /** false: bỏ qua công cụ so sánh và thẩm định hợp đồng */
+  allowContractTools?: boolean;
   domain?: string;
   sessionId?: string;
   confidenceThreshold?: number;

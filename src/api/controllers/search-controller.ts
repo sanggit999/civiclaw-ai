@@ -1,6 +1,6 @@
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { SupabaseClient } from '@supabase/supabase-js';
-import { timingSafeTokenEqual } from '../security-middleware.js';
+import { isAppClient, timingSafeTokenEqual } from '../security-middleware.js';
 import { loadSearchSettingsFromSupabase, SupabaseFromLike } from '../../search/config-loader.js';
 import {
   LegalSearchEngine,
@@ -12,7 +12,14 @@ import { HybridLegalRetriever } from '../../search/hybrid-retriever.js';
 import { LoadedSearchSettings, SearchMode } from '../../search/types.js';
 import { bumpCorpusVersion, RagCacheConfig } from '../../cache/types.js';
 import { SupabaseLegalRepository } from '../../storage/supabase-legal-repo.js';
-import { parseJsonBody, sendError, sendInternalError, sendJson } from '../types.js';
+import {
+  appMaxQueryLength,
+  appQueryTooLongMessage,
+  parseJsonBody,
+  sendError,
+  sendInternalError,
+  sendJson,
+} from '../types.js';
 
 export interface SearchRequestBody {
   query?: string;
@@ -82,7 +89,15 @@ export class SearchController {
     }
 
     const queryText = (body.query ?? '').trim();
-    const mode: SearchMode = body.mode || 'citizen';
+    // Khách app không được tự nâng quyền sang chế độ quản trị
+    const fromApp = isAppClient(req);
+    const mode: SearchMode = fromApp ? 'citizen' : body.mode || 'citizen';
+    const maxLength = appMaxQueryLength();
+
+    if (fromApp && queryText.length > maxLength) {
+      sendError(res, 400, 'BAD_REQUEST', appQueryTooLongMessage(maxLength));
+      return;
+    }
 
     if (mode !== 'admin' && !queryText) {
       sendError(res, 400, 'BAD_REQUEST', 'Trường "query" không được để trống.');

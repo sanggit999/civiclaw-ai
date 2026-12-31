@@ -131,3 +131,15 @@ export function sendInternalError(res: ServerResponse, code: string, error: unkn
   console.error(`[Gateway] [${requestId}] ${code}:`, error);
   sendError(res, 500, code, INTERNAL_ERROR_MESSAGE, { requestId });
 }
+
+export const DEFAULT_APP_MAX_QUERY_LENGTH = 2000;
+
+/** Độ dài câu hỏi tối đa khi gọi bằng khoá app (GATEWAY_APP_MAX_QUERY_LENGTH) */
+export function appMaxQueryLength(env: Record<string, string | undefined> = process.env): number {
+  const value = Number(env.GATEWAY_APP_MAX_QUERY_LENGTH);
+  return Number.isInteger(value) && value > 0 ? value : DEFAULT_APP_MAX_QUERY_LENGTH;
+}
+
+export function appQueryTooLongMessage(max: number): string {
+  return `Câu hỏi quá dài, tối đa ${max} ký tự.`;
+}

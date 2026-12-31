@@ -8,6 +8,7 @@ import {
   createGatewayGapRecorder,
 } from '../dist/rag/pipeline.js';
 import { ModelRegistry } from '../dist/rag/model-registry.js';
+import { withLlmFallback } from '../dist/rag/fallback-llm-provider.js';
 import { GeminiEmbeddingProvider } from '../dist/rag/gemini-embedding-provider.js';
 import { RegexCitationVerifier } from '../dist/rag/citation-verifier.js';
 import { ContextualRagPipeline } from '../dist/session/pipeline.js';
@@ -78,11 +79,15 @@ async function bootstrap() {
   const modelRegistry = new ModelRegistry({
     apiKey: process.env.GEMINI_API_KEY,
   });
-  const routerLlm = modelRegistry.getProvider('ROUTER_REWRITE');
-  const synthesisLlm = modelRegistry.getProvider('RAG_SYNTHESIS');
+  const geminiRouterLlm = modelRegistry.getProvider('ROUTER_REWRITE');
+  const geminiSynthesisLlm = modelRegistry.getProvider('RAG_SYNTHESIS');
+  // Dự phòng khi Gemini lỗi (spec 041). Auditor không bọc: không gửi hợp đồng cho bên thứ ba
+  const routerLlm = withLlmFallback(geminiRouterLlm, 'ROUTER_REWRITE');
+  const synthesisLlm = withLlmFallback(geminiSynthesisLlm, 'RAG_SYNTHESIS');
+  const hasLlmFallback = routerLlm !== geminiRouterLlm;
   const auditorLlm = modelRegistry.getProvider('CONTRACT_AUDITOR');
   if (searchSettings.llmMaxOutputTokens !== undefined) {
-    synthesisLlm.setDefaultMaxOutputTokens(searchSettings.llmMaxOutputTokens);
+    geminiSynthesisLlm.setDefaultMaxOutputTokens(searchSettings.llmMaxOutputTokens);
   }
   const roleStates = modelRegistry.getAllCircuitStates();
   const embeddingMeta = modelRegistry.getEmbeddingConfig();
@@ -163,7 +168,7 @@ async function bootstrap() {
     sessionStore,
     condenser,
     ragPipeline,
-    undefined,
+    { keepContractTurnsFromLlm: hasLlmFallback },
     civicLawAgent,
     searchSettings.chatPersona,
     inputRouter
@@ -202,7 +207,7 @@ async function bootstrap() {
     cacheConfig: sharedCacheConfig,
     onConfigReloaded: (settings) => {
       if (settings.llmMaxOutputTokens !== undefined) {
-        synthesisLlm.setDefaultMaxOutputTokens(settings.llmMaxOutputTokens);
+        geminiSynthesisLlm.setDefaultMaxOutputTokens(settings.llmMaxOutputTokens);
       }
       if (settings.chatPersona) {
         contextualPipeline.setDefaultPersona(settings.chatPersona);
