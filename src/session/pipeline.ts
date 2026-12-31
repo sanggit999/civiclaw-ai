@@ -25,6 +25,22 @@ import {
   DEFAULT_SESSION_CONFIG,
 } from './types.js';
 
+const CONTRACT_NOT_SUPPORTED_MESSAGE =
+  'Ứng dụng chưa hỗ trợ thẩm định hợp đồng nên nội dung bạn vừa gửi không được xử lý. Bạn hãy hỏi về quy định pháp luật liên quan, ví dụ: "Thời gian thử việc tối đa là bao lâu?"';
+
+/** Đoạn sau dấu ":" hoặc trong ngoặc kép dài từ chừng này được coi là văn bản dán vào */
+const MIN_PASTED_CLAUSE_CHARS = 30;
+
+/** Phân biệt dán nội dung hợp đồng với câu hỏi luật có nhắc tới hợp đồng */
+function hasPastedClause(text: string): boolean {
+  const afterColon = text.slice(text.indexOf(':') + 1).trim();
+  return (
+    (text.includes(':') && afterColon.length >= MIN_PASTED_CLAUSE_CHARS) ||
+    new RegExp(`["'“”][^"'“”]{${MIN_PASTED_CLAUSE_CHARS},}["'“”]`).test(text) ||
+    /(?:điều|khoản)\s*\d+\s*[:.]\s*\S/i.test(text)
+  );
+}
+
 export interface IContextualRagPipeline {
   chat(request: ContextualRagRequest): Promise<ContextualRagResponse>;
   getAgent?(): CivicLawAgent;
@@ -65,10 +81,33 @@ export class ContextualRagPipeline implements IContextualRagPipeline {
     this.defaultPersona = persona;
   }
 
+  /** Lịch sử phiên được phép đưa cho LLM; lỗi đọc thì coi như chưa có lịch sử */
+  private async getLlmHistory(sessionId: string): Promise<ChatMessage[]> {
+    let messages: ChatMessage[];
+    try {
+      messages = await this.sessionStore.getRecentMessages(sessionId, this.config.maxHistoryTurns);
+    } catch {
+      return [];
+    }
+    if (!this.config.keepContractTurnsFromLlm) return messages;
+
+    // Bỏ cả câu hỏi hợp đồng lẫn câu trả lời của nó; câu trả lời mất câu hỏi
+    // (bị cắt khỏi cửa sổ lịch sử) cũng bỏ vì không biết nó thuộc lượt nào
+    let skipReply = true;
+    return messages.filter((message) => {
+      if (message.role !== 'user') return !skipReply;
+      skipReply =
+        isContractClauseAuditRequest(message.content) ||
+        Boolean(extractContractCompareInput(message.content));
+      return !skipReply;
+    });
+  }
+
   private async saveAndReturnDirectSocialReply(
     effectiveSessionId: string,
     query: string,
-    answer: string
+    answer: string,
+    isGrounded = true
   ): Promise<ContextualRagResponse> {
     try {
       await this.sessionStore.appendMessage({
@@ -80,7 +119,7 @@ export class ContextualRagPipeline implements IContextualRagPipeline {
         sessionId: effectiveSessionId,
         role: 'assistant',
         content: answer,
-        isGrounded: true,
+        isGrounded,
       });
     } catch {
       // Ignored non-fatal logging error
@@ -93,8 +132,8 @@ export class ContextualRagPipeline implements IContextualRagPipeline {
       answer,
       citations: [],
       verifiedSources: [],
-      isGrounded: true,
-      confidenceScore: 1.0,
+      isGrounded,
+      confidenceScore: isGrounded ? 1.0 : 0,
       fallbackTriggered: false,
     };
   }
@@ -144,15 +183,23 @@ export class ContextualRagPipeline implements IContextualRagPipeline {
       allowContractTools &&
       (isContractClauseAuditRequest(query) || Boolean(extractContractCompareInput(query)));
 
+    // Kênh không có công cụ hợp đồng mà LLM có thể là bên thứ ba: không gửi nội dung đi đâu cả
+    if (
+      !allowContractTools &&
+      this.config.keepContractTurnsFromLlm &&
+      isContractClauseAuditRequest(query) &&
+      hasPastedClause(query)
+    ) {
+      return this.saveAndReturnDirectSocialReply(
+        effectiveSessionId,
+        query,
+        CONTRACT_NOT_SUPPORTED_MESSAGE,
+        false
+      );
+    }
+
     if (this.inputRouter && !isContractRequest) {
-      try {
-        recentMessages = await this.sessionStore.getRecentMessages(
-          effectiveSessionId,
-          this.config.maxHistoryTurns
-        );
-      } catch {
-        recentMessages = [];
-      }
+      recentMessages = await this.getLlmHistory(effectiveSessionId);
 
       const route = await this.inputRouter.route(
         query,
@@ -225,18 +272,14 @@ export class ContextualRagPipeline implements IContextualRagPipeline {
         return this.saveAndReturnDirectSocialReply(effectiveSessionId, query, finalDirectAnswer);
       }
 
-      try {
-        recentMessages = await this.sessionStore.getRecentMessages(
-          effectiveSessionId,
-          this.config.maxHistoryTurns
-        );
-      } catch {
-        recentMessages = [];
-      }
+      recentMessages = await this.getLlmHistory(effectiveSessionId);
 
-      const condensationResult = await this.condenser.condenseQuery(query, recentMessages);
-      standaloneQuery = condensationResult.standaloneQuery;
-      isCondensed = condensationResult.isCondensed;
+      // Nội dung hợp đồng không qua LLM viết lại câu hỏi: công cụ hợp đồng đọc nguyên văn
+      if (!isContractRequest) {
+        const condensationResult = await this.condenser.condenseQuery(query, recentMessages);
+        standaloneQuery = condensationResult.standaloneQuery;
+        isCondensed = condensationResult.isCondensed;
+      }
       sessionPersona = resolveSessionPersona(query, recentMessages, this.defaultPersona);
     }
 

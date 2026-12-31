@@ -97,6 +97,8 @@ export interface SessionConfig {
   maxHistoryTurns: number;             // Số lượng tin nhắn gần nhất đưa vào context (mặc định: 6 = 3 cặp hỏi-đáp)
   defaultSessionTitle: string;         // 'Phiên tư vấn pháp luật'
   condensationPromptTemplate: string;  // Mẫu chỉ dẫn tái tạo câu hỏi cho LLM
+  /** Bật khi có LLM bên thứ ba: lượt hỏi về hợp đồng không được đưa vào lịch sử gửi cho LLM */
+  keepContractTurnsFromLlm?: boolean;
 }
 
 /**
