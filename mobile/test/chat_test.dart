@@ -75,6 +75,29 @@ void main() {
     expect(bold, ['Mức phạt', '4 đến 6 triệu']);
   });
 
+  testWidgets('hỏi tiếp khi chữ đang chạy: câu trước chạy xong không bị chạy lại', (tester) async {
+    final long = 'Người điều khiển xe bị phạt theo quy định. ' * 5;
+    final second = StreamController<List<int>>();
+    var calls = 0;
+    await pumpApp(
+        tester,
+        apiWith((_, _) async => ++calls == 1
+            ? ok(sse('done', done(answer: long)))
+            : http.StreamedResponse(second.stream, 200)));
+
+    await ask(tester, 'câu 1');
+    await ask(tester, 'câu 2');
+    await settle(tester);
+    expect(find.byType(ActionChip), findsOneWidget);
+
+    second.add(utf8.encode(sse('progress', {'message': 'Đang tra cứu...'})));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.byType(ActionChip), findsOneWidget);
+    unawaited(second.close());
+    await settle(tester);
+  });
+
   testWidgets('chip trích dẫn chỉ hiện khi chữ đã chạy xong', (tester) async {
     final long = 'Người điều khiển xe bị phạt theo quy định. ' * 20;
     await pumpApp(tester, apiWith((_, _) async => ok(sse('done', done(answer: long)))));

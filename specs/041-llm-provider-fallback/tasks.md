@@ -25,4 +25,4 @@ Test chạy từ `D:\civiclaw-ai`; mock chỉ ở `fetch`.
 
 - [x] Cần bạn: đặt 3 biến `LLM_FALLBACK_*` vào `.env`. Đã dùng Groq `qwen/qwen3.8-27b`; 31/12 thử qua gateway: câu có dấu, không dấu, nối tiếp đều có trích dẫn.
 - [x] Thử câu có dấu, không dấu, câu nối tiếp trên điện thoại. 31/12: người dùng thử trên A04s qua Wi-Fi, xác nhận đúng.
-- [ ] Review độc lập PASS.
+- [x] Review độc lập PASS. 31/12: vòng đầu FAIL (2 Important), đã sửa, kiểm lại PASS.

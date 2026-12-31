@@ -13,6 +13,7 @@ import {
   extractContractCompareInput,
   isContractClauseAuditRequest,
 } from '../agent/civic-law-agent.js';
+import { removeVietnameseDiacritics } from '../search/gap-queue.js';
 import { formatHonestFallback, outOfScopeLabel } from '../agent/domain-landscape.js';
 import { CivicLawAgentResponse } from '../agent/types.js';
 import {
@@ -34,10 +35,14 @@ const MIN_PASTED_CLAUSE_CHARS = 30;
 /** Phân biệt dán nội dung hợp đồng với câu hỏi luật có nhắc tới hợp đồng */
 function hasPastedClause(text: string): boolean {
   const afterColon = text.slice(text.indexOf(':') + 1).trim();
+  // Bỏ dấu để bắt cả chữ gõ không dấu và Unicode tổ hợp (dán từ PDF, macOS)
+  const plain = removeVietnameseDiacritics(text);
   return (
     (text.includes(':') && afterColon.length >= MIN_PASTED_CLAUSE_CHARS) ||
     new RegExp(`["'“”][^"'“”]{${MIN_PASTED_CLAUSE_CHARS},}["'“”]`).test(text) ||
-    /(?:điều|khoản)\s*\d+\s*[:.]\s*\S/i.test(text)
+    /(?:dieu|khoan)\s*\d+\s*:\s*\S/i.test(plain) ||
+    // Dạng "Điều 1." phải viết hoa và không nối số, để "khoản 2.000.000" hay "ở điều 3. Như vậy" vẫn là câu hỏi
+    /(?:Dieu|DIEU|Khoan|KHOAN)\s*\d+\s*\.(?!\d)\s*\S/.test(plain)
   );
 }
 

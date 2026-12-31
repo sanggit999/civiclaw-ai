@@ -52,9 +52,9 @@ class ChatViewModel extends Notifier<ChatState> {
     if (query.isEmpty || state.busy) return false;
 
     final turn = ++_turn;
-    final previous = state.messages;
     final sessionId = state.sessionId;
-    state = ChatState(messages: previous, sessionId: sessionId, pendingQuery: query);
+    // Luôn lấy state.messages hiện tại: markShown có thể đổi danh sách trong lúc chờ
+    state = ChatState(messages: state.messages, sessionId: sessionId, pendingQuery: query);
 
     try {
       final events = ref.read(gatewayApiProvider).chatStream(query: query, sessionId: sessionId);
@@ -63,13 +63,13 @@ class ChatViewModel extends Notifier<ChatState> {
         switch (event) {
           case ChatProgress():
             state = ChatState(
-                messages: previous,
+                messages: state.messages,
                 sessionId: sessionId,
                 pendingQuery: query,
                 progress: event.message);
           case ChatDone():
             final messages = [
-              ...previous,
+              ...state.messages,
               ChatMessage(fromUser: true, text: query),
               ChatMessage(
                   fromUser: false,
@@ -86,7 +86,7 @@ class ChatViewModel extends Notifier<ChatState> {
       }
     } on ApiFailure catch (failure) {
       if (turn == _turn) {
-        state = ChatState(messages: previous, sessionId: sessionId, failure: failure);
+        state = ChatState(messages: state.messages, sessionId: sessionId, failure: failure);
       }
     }
     return false;

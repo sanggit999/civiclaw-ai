@@ -60,7 +60,8 @@ log: [LLM] Gemini lỗi 403, chuyển dự phòng (<model dự phòng>)
 
 ## Giới hạn đã biết
 
-- Hợp đồng dán không có dấu ":", ngoặc kép hay "Điều N:"/"Điều N." (kể cả đoạn sau ":" ngắn hơn 30 ký tự) vẫn đi ra ngoài; câu hỏi dài viết sau dấu ":" mà bị nhận là hợp đồng thì bị chặn nhầm; đổi lại câu hỏi luật có nhắc tới hợp đồng được trả lời bình thường.
+- Hợp đồng dán không có dấu ":", ngoặc kép hay "Điều N:"/"Điều N." (dạng dấu chấm chỉ nhận khi "Điều"/"Khoản" viết hoa; kể cả đoạn sau ":" ngắn hơn 30 ký tự) vẫn đi ra ngoài; câu hỏi dài viết sau dấu ":" mà bị nhận là hợp đồng thì bị chặn nhầm; đổi lại câu hỏi luật có nhắc tới hợp đồng được trả lời bình thường.
+- Đoạn chỉ đánh số cấp con ("Điều 1.1.", "Khoản 2.1") không có dấu ":" vẫn đi ra ngoài; ngược lại, câu hỏi có "Điều 3." viết hoa đứng cuối câu rồi viết tiếp bị chặn nhầm.
 - Nhận diện hợp đồng là luật từ khoá: câu trích hợp đồng rồi hỏi "vậy đúng không?" hoặc so sánh không kèm mã hồ sơ vẫn đi ra ngoài như câu hỏi thường.
 - Tiêu chí 3 chỉ bảo đảm trên app; `/api/v1/chat` và admin vẫn coi câu trả lời không trích dẫn là có căn cứ (hành vi có sẵn).
 - `llmMaxOutputTokens` cấu hình trên admin không áp cho provider dự phòng (dùng 4096).

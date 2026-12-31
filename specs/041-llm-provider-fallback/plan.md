@@ -20,6 +20,7 @@ export interface OpenAiLlmConfig {
   baseUrl: string;            // gọi `${baseUrl}/chat/completions`
   model: string;
   timeoutMs: number;
+  reasoningEffort?: string; // LLM_FALLBACK_REASONING_EFFORT
   defaultMaxOutputTokens?: number;
   fetchFn?: typeof fetch;
 }
@@ -37,7 +38,7 @@ export function withLlmFallback(
 ```
 
 - `timeoutMs`: `LLM_FALLBACK_TIMEOUT_MS`, không hợp lệ thì lấy `DEFAULT_ROLE_DEFINITIONS[role].timeoutMs`.
-- Body: `model`, `messages` (system từ `systemInstruction`, rồi user), `temperature` mặc định 0.2, `max_tokens`.
+- Body: `model`, `messages` (system từ `systemInstruction`, rồi user), `temperature` mặc định 0.2, `max_tokens`; `reasoning_effort` chỉ gửi khi có đặt.
 - `finish_reason: 'length'` hoặc ngoặc vuông dở dang → cắt bằng `sanitizeDanglingBracket` sẵn có.
 - Phản hồi không phải 2xx, không có chữ, quá hạn → ném lỗi (chỉ kèm mã HTTP). Lỗi này rơi về trích nguyên văn như hiện nay.
 

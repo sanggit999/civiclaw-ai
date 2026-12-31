@@ -237,6 +237,9 @@ describe('Lát 3: không gửi nội dung hợp đồng sang dự phòng', () =>
     'Hợp đồng thuê nhà không hoàn cọc có trái luật không?',
     'Điều khoản không đóng BHXH trong hợp đồng có trái luật không?',
     'Kiểm tra giúp em hợp đồng thử việc tối đa mấy tháng',
+    'Chủ nhà giữ khoản 2.000.000 đồng tiền cọc theo hợp đồng thuê nhà thì có hợp pháp không?',
+    'Điều khoản phạt khoản 1.5 triệu nếu đi trễ có hợp pháp không?',
+    'Hợp đồng của tôi ghi thử việc 6 tháng ở điều 3. Như vậy có hợp pháp không?',
   ])('khách app hỏi luật bình thường không bị từ chối: %s', async (query) => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     stubFallback('{}');
@@ -248,6 +251,9 @@ describe('Lát 3: không gửi nội dung hợp đồng sang dự phòng', () =>
     'Kiểm tra hợp đồng này có hợp pháp không "MATKHAU thử việc 6 tháng, không đóng bảo hiểm"',
     'Rà soát điều khoản giúp em: MATKHAU người lao động thử việc 6 tháng không đóng BHXH',
     'Kiểm tra hợp đồng giúp em\nĐiều 1. MATKHAU thử việc 6 tháng',
+    'Kiểm tra giúp hợp đồng này Điều 1. MATKHAU thử việc 180 ngày không lương'.normalize('NFD'),
+    'Kiem tra giup hop dong nay Dieu 1. MATKHAU thu viec 180 ngay khong luong',
+    'KIỂM TRA HỢP ĐỒNG NÀY ĐIỀU 2. MATKHAU THỬ VIỆC 180 NGÀY',
   ])('khách app dán đoạn văn bản thì bị chặn: %s', async (query) => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const fallback = stubFallback('{}');
