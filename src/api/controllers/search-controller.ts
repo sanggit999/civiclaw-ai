@@ -119,6 +119,16 @@ export class SearchController {
     const mode: SearchMode = fromApp ? 'citizen' : body.mode || 'citizen';
     const maxLength = appMaxQueryLength();
 
+    // Chế độ quản trị bỏ qua ngưỡng tin cậy: cần đúng x-admin-token, cùng điều kiện với reload-config
+    if (
+      mode === 'admin' &&
+      this.adminSecret &&
+      !timingSafeTokenEqual(req.headers['x-admin-token'], this.adminSecret)
+    ) {
+      sendError(res, 403, 'FORBIDDEN', 'Chế độ quản trị cần x-admin-token.');
+      return;
+    }
+
     if (fromApp && queryText.length > maxLength) {
       sendError(res, 400, 'BAD_REQUEST', appQueryTooLongMessage(maxLength));
       return;
