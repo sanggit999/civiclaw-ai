@@ -71,7 +71,7 @@ Việc nhỏ, gộp khi tiện:
 
 - Web admin: đăng nhập chưa giới hạn số lần thử. (Dữ liệu giả khi DB lỗi hoặc rỗng và câu trả lời viết cứng sai mức phạt đã gỡ ở spec 048.)
 - `/mcp` còn trả lỗi gốc (hồ sơ người dùng, body sai).
-- `/sessions` ghi "Tổng Phiên Tư Vấn" và "Tổng Tin Nhắn" nhưng chỉ cộng 30 phiên gần nhất (chạy thật: 30/104 phiên, 100/285 tin).
+- `/sessions`: hai số "Tổng" đã đúng (spec 050). Còn lại: chỉ xem được 30 phiên gần nhất, chưa có phân trang; trình đọc màn hình có thể bỏ qua ký tự "—" khi chưa có số liệu (reviewer 050).
 - `/health` của gateway luôn trả `status: "ok"` kể cả khi DB hỏng, nên trạng thái "Suy giảm" trên admin không bao giờ hiện (reviewer 049).
 - Dashboard: bấm "Làm mới" trùng nhịp tự làm mới thì kết quả cũ có thể đè kết quả mới (reviewer 049).
 - Spec 048 (mức Minor): phản hồi kiểm toán 200 sai dạng hiện thành "AN TOÀN" điểm 0; "Thử lại" ở `/contracts` tạo hồ sơ mới khi lần lỗi là "phiên bản mới"; `/laws` lỗi vẫn kèm dòng "Không tìm thấy điều khoản"; `fetchContractVersions` nuốt lỗi; Dashboard thiếu số liệu vẫn tô xu hướng tích cực; `/configs` rỗng hiện form mặc định kèm thông báo.

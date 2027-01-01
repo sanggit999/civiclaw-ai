@@ -14,12 +14,14 @@ import {
   StatusDot,
   StackItem,
 } from '@astryxdesign/core';
-import { StatCard } from '@/components/StatCard';
+import { SessionTotals } from '@/components/SessionTotals';
 import { PageContainer } from '@/components/PageContainer';
 import { LoadErrorBanner } from '@/components/LoadErrorBanner';
 import {
   fetchChatSessions,
   fetchChatSessionMessages,
+  fetchAdminStats,
+  AdminSystemStats,
   ChatSessionAdminView,
   ChatMessageAdminView,
 } from '@/lib/api-client';
@@ -44,6 +46,20 @@ export default function SessionsAuditPage() {
   const [messagesError, setMessagesError] = useState(false);
   const [reloadMessagesKey, setReloadMessagesKey] = useState(0);
 
+  const [stats, setStats] = useState<AdminSystemStats | null>(null);
+  const [statsError, setStatsError] = useState(false);
+
+  // Tổng đếm thật, độc lập với danh sách: lỗi bên này không chặn bên kia
+  const loadStats = async () => {
+    setStatsError(false);
+    try {
+      setStats(await fetchAdminStats());
+    } catch {
+      setStats(null);
+      setStatsError(true);
+    }
+  };
+
   const loadSessions = async () => {
     setLoadingSessions(true);
     try {
@@ -62,8 +78,14 @@ export default function SessionsAuditPage() {
     }
   };
 
-  useEffect(() => {
+  /** Dùng cho lần mở trang và nút "Làm mới" */
+  const reload = () => {
     loadSessions();
+    loadStats();
+  };
+
+  useEffect(() => {
+    reload();
   }, []);
 
   useEffect(() => {
@@ -92,9 +114,6 @@ export default function SessionsAuditPage() {
   }, [selectedSessionId, reloadMessagesKey]);
 
   const selectedSession = sessions.find((s) => s.id === selectedSessionId);
-
-  const totalSessions = sessions.length;
-  const totalMessages = sessions.reduce((sum, s) => sum + s.messageCount, 0);
 
   const tableData: SessionRow[] = sessions.map((s) => ({
     id: s.id,
@@ -177,43 +196,19 @@ export default function SessionsAuditPage() {
           label={loadingSessions ? 'Đang cập nhật...' : 'Làm mới'}
           variant="secondary"
           size="sm"
-          onClick={loadSessions}
+          onClick={reload}
         />
       }
     >
+      {/* Chỉ số CRM hội thoại */}
+      <SessionTotals stats={stats} failed={statsError} onRetry={loadStats} />
+
       {loadError ? (
-        <LoadErrorBanner message="Không tải được danh sách phiên tư vấn." onRetry={loadSessions} />
+        <LoadErrorBanner message="Không tải được danh sách phiên tư vấn." onRetry={reload} />
       ) : !loaded ? (
         <Text type="supporting">Đang tải phiên tư vấn...</Text>
       ) : (
         <>
-      {/* Chỉ số CRM hội thoại */}
-      <HStack gap={3} wrap="wrap">
-        <StackItem size="fill">
-          <StatCard
-            icon="💬"
-            title="Tổng Phiên Tư Vấn"
-            value={totalSessions}
-            unit="phiên"
-            subtitle="Lưu trữ an toàn trong bảng chat_sessions"
-            badgeLabel="LƯỢNG TRUY CẬP"
-            badgeVariant="teal"
-          />
-        </StackItem>
-
-        <StackItem size="fill">
-          <StatCard
-            icon="📨"
-            title="Tổng Tin Nhắn Tương Tác"
-            value={totalMessages}
-            unit="tin nhắn"
-            subtitle="Gồm câu hỏi công dân và phản hồi AI Gateway"
-            badgeLabel="ĐA LƯỢT"
-            badgeVariant="blue"
-          />
-        </StackItem>
-      </HStack>
-
       {/* Bố cục Split-View: Trái = Danh sách phiên, Phải = Luồng hội thoại & Căn cứ kiểm toán */}
       <HStack gap={4} vAlign="start" wrap="wrap">
         {/* Cột trái: Danh sách phiên */}
@@ -231,7 +226,7 @@ export default function SessionsAuditPage() {
                 <Heading level={3} style={{ fontSize: '16px', fontWeight: 600, color: '#F8FAFC', margin: 0 }}>
                   Danh Sách Phiên Tư Vấn Gần Đây
                 </Heading>
-                <Badge label={`${sessions.length} phiên`} variant="teal" />
+                <Badge label={`${sessions.length} phiên gần nhất`} variant="teal" />
               </HStack>
               {sessions.length === 0 ? (
                 <Text type="supporting">Chưa có phiên nào.</Text>
