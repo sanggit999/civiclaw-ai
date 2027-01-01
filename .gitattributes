@@ -1,0 +1,2 @@
+# File .mjs có dòng #! kèm CRLF thì vitest không nạp được (SyntaxError) trên Windows
+*.mjs text eol=lf
