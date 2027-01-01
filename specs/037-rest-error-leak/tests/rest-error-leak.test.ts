@@ -80,7 +80,7 @@ describe('Spec 037: REST không lộ lỗi nội bộ', () => {
     ['unreachable', async () => { throw new Error(SECRET); }],
   ])('health %s: không lộ thông báo Supabase', async (status, query) => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const supabase: any = { from: () => ({ select: () => ({ limit: query }) }) };
+    const supabase: any = { from: () => ({ select: () => ({ limit: () => ({ retry: () => ({ abortSignal: query }) }) }) }) };
     const health = new HealthController(supabase);
     const base = await start((router) =>
       router.register('GET', '/api/v1/health', (q, s) => health.handleHealth(q, s))

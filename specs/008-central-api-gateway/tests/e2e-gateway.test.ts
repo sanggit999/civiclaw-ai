@@ -53,7 +53,7 @@ describe('Slice 4: E2E Live Gateway Server Integration Test', () => {
     const res = await fetch(`${baseUrl}/api/v1/health`);
     expect(res.status).toBe(200);
     const json = await res.json();
-    expect(json.status).toBe('ok');
+    expect(json.status).toBe('degraded'); // không có DB (spec 051)
     expect(json.service).toBe('CivicLaw AI Central API Gateway');
   });
 

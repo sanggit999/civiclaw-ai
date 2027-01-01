@@ -54,7 +54,7 @@ describe('Slice 1: Router, CORS & Healthcheck API', () => {
     expect(headers['Access-Control-Allow-Headers']).toContain('Content-Type');
   });
 
-  it('HealthController trả về HTTP 200 kèm status: "ok" và thông tin uptime', async () => {
+  it('HealthController không có DB trả HTTP 200 kèm status: "degraded" (spec 051) và uptime', async () => {
     const controller = new HealthController();
     router.register('GET', '/api/v1/health', (req, res) => controller.handleHealth(req, res));
 
@@ -88,7 +88,7 @@ describe('Slice 1: Router, CORS & Healthcheck API', () => {
     expect(headers['Content-Type']).toContain('application/json');
 
     const json = JSON.parse(responseBody);
-    expect(json.status).toBe('ok');
+    expect(json.status).toBe('degraded');
     expect(json.service).toBe('CivicLaw AI Central API Gateway');
     expect(typeof json.uptimeSeconds).toBe('number');
     expect(json.timestamp).toBeDefined();

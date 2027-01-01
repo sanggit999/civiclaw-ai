@@ -49,7 +49,7 @@ describe('BDD Scenarios: Spec 008 Central API Gateway & Streaming', () => {
   });
 
   // Kịch bản 1: Kiểm tra trạng thái hệ thống thành công (Happy Path Healthcheck)
-  it('Kịch bản 1: GET /api/v1/health trả về HTTP 200 OK kèm uptime và status ok', async () => {
+  it('Kịch bản 1: GET /api/v1/health trả về HTTP 200 OK kèm uptime, status degraded khi không có DB', async () => {
     // Given: Gateway đang chạy
     // When: Client gọi GET /api/v1/health
     const res = await fetch(`${baseUrl}/api/v1/health`);
@@ -57,7 +57,7 @@ describe('BDD Scenarios: Spec 008 Central API Gateway & Streaming', () => {
     // Then: Phản hồi 200 OK với thông tin trạng thái
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.status).toBe('ok');
+    expect(body.status).toBe('degraded'); // spec 051
     expect(body.service).toContain('CivicLaw AI');
     expect(typeof body.uptimeSeconds).toBe('number');
   });
