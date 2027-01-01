@@ -348,9 +348,16 @@ function buildGatewayEndpoint(path: string): string {
  * Đăng nhập quản trị viên qua API Route
  */
 export async function loginAdmin(credentials: { email: string; password: string }): Promise<LoginResponse> {
-  return httpClient.post<LoginResponse>('/api/auth/login', credentials, {
-    skipAuthRedirect: true,
-  });
+  try {
+    return await httpClient.post<LoginResponse>('/api/auth/login', credentials, {
+      skipAuthRedirect: true,
+    });
+  } catch (err) {
+    // Đưa câu tiếng Việt của server lên giao diện thay vì "HTTP 401"
+    const data = err instanceof HttpError ? (err.data as { error?: unknown } | null) : null;
+    if (typeof data?.error === 'string') return { success: false, error: data.error };
+    throw err;
+  }
 }
 
 /**
