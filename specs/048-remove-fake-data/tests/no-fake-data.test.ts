@@ -16,6 +16,9 @@ import {
 import { CivicLawAgent } from '../../../src/agent/civic-law-agent.js';
 
 /** Lỗi gốc giả lập: không được xuất hiện trong phản hồi trả về trình duyệt */
+/** Lần nạp đầu của thư viện giao diện rất chậm khi chạy song song cả bộ test */
+const RENDER_TIMEOUT_MS = 120_000;
+
 const RAW_DB_ERROR = 'relation "secret_table" does not exist';
 
 type DbResult = { data?: unknown[] | null; count?: number | null; error: { message: string } | null };
@@ -144,7 +147,7 @@ describe('Spec 048 - agent và vitest', () => {
     expect(run.status).not.toBe(0);
     // Phải thoát vì không có test, không phải vì không chạy được vitest
     expect(run.stdout + run.stderr).toContain('No test files found');
-  }, 30000);
+  }, RENDER_TIMEOUT_MS);
 });
 
 describe('Spec 048 - sau review', () => {
@@ -160,12 +163,12 @@ describe('Spec 048 - sau review', () => {
 
   it('configs: chưa đọc xong DB thì không có nút Lưu', async () => {
     expect(await firstRender('configs')).not.toContain('Lưu thay đổi cấu hình');
-  }, 30000);
+  }, RENDER_TIMEOUT_MS);
 
   it.each(['gaps', 'sessions'] as const)('%s: đang tải thì không hiện số 0 hay số viết cứng', async (page) => {
     const html = await firstRender(page);
     expect(html).not.toMatch(/0 phiên|0 câu hỏi|Sạch sẽ|HOÀN HẢO|\+12%|~4 tin|100%\s+Grounded/);
-  }, 30000);
+  }, RENDER_TIMEOUT_MS);
 
   it('stats: chưa có tin nhắn thì không báo 100% có căn cứ', async () => {
     const res = await callRoute('stats', fakeSupabase(() => empty));

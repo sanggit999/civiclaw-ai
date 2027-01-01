@@ -37,14 +37,16 @@ export async function GET() {
       count('system_configs'),
       count('chat_sessions'),
       count('chat_messages'),
-      count('chat_messages').eq('is_grounded', true),
+      // Chỉ câu trả lời của trợ lý mới có chuyện "có căn cứ"; tin người dùng mặc định is_grounded = true
+      count('chat_messages').eq('role', 'assistant'),
+      count('chat_messages').eq('role', 'assistant').eq('is_grounded', true),
     ]);
 
     // Một phép đếm hỏng là hỏng cả bảng số liệu: không thay bằng số mặc định
     const failed = results.find((r) => r.error || r.count === null);
     if (failed) return loadFailed(failed.error ?? 'Phép đếm không trả kết quả');
 
-    const [chunks, gapsTotal, gapsPending, configs, sessions, messages, grounded] = results.map(
+    const [chunks, gapsTotal, gapsPending, configs, sessions, messages, answers, grounded] = results.map(
       (r) => r.count as number
     );
 
@@ -55,7 +57,7 @@ export async function GET() {
       systemConfigsCount: configs,
       chatSessionsCount: sessions,
       chatMessagesCount: messages,
-      groundedRatioPercent: messages > 0 ? Math.round((grounded / messages) * 100) : null,
+      groundedRatioPercent: answers > 0 ? Math.round((grounded / answers) * 100) : null,
       lastUpdated: new Date().toISOString(),
     };
 

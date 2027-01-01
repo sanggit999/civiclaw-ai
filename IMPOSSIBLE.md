@@ -71,7 +71,9 @@ Việc nhỏ, gộp khi tiện:
 
 - Web admin: đăng nhập chưa giới hạn số lần thử. (Dữ liệu giả khi DB lỗi hoặc rỗng và câu trả lời viết cứng sai mức phạt đã gỡ ở spec 048.)
 - `/mcp` còn trả lỗi gốc (hồ sơ người dùng, body sai).
-- Web admin còn số viết cứng, chưa gỡ: Dashboard có 5 dòng "hoạt động", thẻ "99.9%" và thẻ "Độ Chuẩn Xác Trích Dẫn 100%"; `AdminShell` hiện người dùng mặc định khi không lấy được (reviewer 048).
+- `/sessions` ghi "Tổng Phiên Tư Vấn" và "Tổng Tin Nhắn" nhưng chỉ cộng 30 phiên gần nhất (chạy thật: 30/104 phiên, 100/285 tin).
+- `/health` của gateway luôn trả `status: "ok"` kể cả khi DB hỏng, nên trạng thái "Suy giảm" trên admin không bao giờ hiện (reviewer 049).
+- Dashboard: bấm "Làm mới" trùng nhịp tự làm mới thì kết quả cũ có thể đè kết quả mới (reviewer 049).
 - Spec 048 (mức Minor): phản hồi kiểm toán 200 sai dạng hiện thành "AN TOÀN" điểm 0; "Thử lại" ở `/contracts` tạo hồ sơ mới khi lần lỗi là "phiên bản mới"; `/laws` lỗi vẫn kèm dòng "Không tìm thấy điều khoản"; `fetchContractVersions` nuốt lỗi; Dashboard thiếu số liệu vẫn tô xu hướng tích cực; `/configs` rỗng hiện form mặc định kèm thông báo.
 - Spec 045 (mức Minor): cache không phân biệt nhà cung cấp embedding; `run-eval.mjs` bỏ qua `EMBEDDING_PROVIDER`; Ollama treo thì mỗi câu chờ 30 giây; lỗi khi đếm vector bị nuốt.
 - Chat không đọc cache câu trả lời (reviewer 038, chưa tự kiểm).
