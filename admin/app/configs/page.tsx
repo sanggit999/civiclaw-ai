@@ -15,6 +15,7 @@ import {
 } from '@astryxdesign/core';
 import { fetchSystemConfigs, updateSystemConfig } from '@/lib/api-client';
 import { PageContainer } from '@/components/PageContainer';
+import { LoadErrorBanner } from '@/components/LoadErrorBanner';
 
 const DEFAULT_CONFIG_FORM = {
   keywordWeight: '0.25',
@@ -62,9 +63,25 @@ export default function SystemConfigsPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const [loadError, setLoadError] = useState(false);
+  // Chỉ dựng form (và nút Lưu) sau khi đã đọc được DB, để giá trị mặc định không đè cấu hình thật
+  const [loaded, setLoaded] = useState(false);
+  const [noStoredConfig, setNoStoredConfig] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+
   useEffect(() => {
     async function loadConfigs() {
-      const configs = await fetchSystemConfigs();
+      let configs: Awaited<ReturnType<typeof fetchSystemConfigs>>;
+      try {
+        configs = await fetchSystemConfigs();
+      } catch {
+        // Không hiện form: giá trị mặc định trên form không được ghi đè cấu hình trong DB
+        setLoadError(true);
+        return;
+      }
+      // Giữ banner lỗi cho tới khi đọc được, tránh lộ form trong lúc thử lại
+      setLoadError(false);
+      setNoStoredConfig(configs.length === 0);
 
       const weightsCfg = configs.find((c) => c.key === 'search_weights');
       if (weightsCfg && typeof weightsCfg.value === 'object' && weightsCfg.value !== null) {
@@ -108,6 +125,7 @@ export default function SystemConfigsPage() {
       if (rentalCfg && rentalCfg.value) setPolicyRentalJson(JSON.stringify(rentalCfg.value, null, 2));
       const civilCfg = configs.find((c) => c.key === 'contract_policy_civil');
       if (civilCfg && civilCfg.value) setPolicyCivilJson(JSON.stringify(civilCfg.value, null, 2));
+      setLoaded(true);
 
       const stopWordsCfg = configs.find(
         (c) => c.key === 'stop_words' || c.key === 'stop_words_vietnamese'
@@ -122,7 +140,7 @@ export default function SystemConfigsPage() {
       }
     }
     loadConfigs();
-  }, []);
+  }, [reloadKey]);
 
   const handleAddStopWord = () => {
     const clean = newStopWord.trim().toLowerCase();
@@ -262,6 +280,20 @@ export default function SystemConfigsPage() {
       title="Cấu Hình Động Hệ Thống (System Configs)"
       description="Quản trị đồng bộ các tham số thuật toán tìm kiếm Auto-IDF (`search_weights`), ngưỡng tin cậy, độ dài tối thiểu và bộ từ dừng từ Supabase `system_configs`."
     >
+      {loadError ? (
+        <LoadErrorBanner message="Không tải được cấu hình hệ thống." onRetry={() => setReloadKey((k) => k + 1)} />
+      ) : !loaded ? (
+        <Text type="supporting">Đang tải cấu hình...</Text>
+      ) : (
+        <>
+      {noStoredConfig && (
+        <Banner
+          status="info"
+          title="Chưa có dữ liệu cấu hình"
+          description="Database chưa lưu cấu hình nào. Form đang hiện giá trị mặc định của hệ thống."
+        />
+      )}
+
       {errorMessage && (
         <Banner
           status="warning"
@@ -548,6 +580,8 @@ export default function SystemConfigsPage() {
           onClick={handleSave}
         />
       </HStack>
+        </>
+      )}
     </PageContainer>
   );
 }

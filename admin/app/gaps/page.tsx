@@ -22,6 +22,7 @@ import {
 } from '@astryxdesign/core';
 import { StatCard } from '@/components/StatCard';
 import { PageContainer } from '@/components/PageContainer';
+import { LoadErrorBanner } from '@/components/LoadErrorBanner';
 import {
   fetchUnresolvedQueries,
   updateUnresolvedQueryStatus,
@@ -58,11 +59,18 @@ export default function KnowledgeGapsPage() {
   const [targetAction, setTargetAction] = useState<'resolved' | 'ignored'>('resolved');
   const [adminNote, setAdminNote] = useState('');
 
+  const [loadError, setLoadError] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+
   const loadData = async () => {
     setLoading(true);
     try {
-      const data = await fetchUnresolvedQueries();
-      setItems(Array.isArray(data) ? data : []);
+      setItems(await fetchUnresolvedQueries());
+      setLoadError(false);
+      setLoaded(true);
+    } catch {
+      setItems([]);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -216,6 +224,12 @@ export default function KnowledgeGapsPage() {
         />
       }
     >
+      {loadError ? (
+        <LoadErrorBanner message="Không tải được hàng đợi câu hỏi." onRetry={loadData} />
+      ) : !loaded ? (
+        <Text type="supporting">Đang tải hàng đợi...</Text>
+      ) : (
+        <>
       {/* Thẻ chỉ số tổng quan phong cách HRM/CRM */}
       <HStack gap={3} wrap="wrap">
         <StackItem size="fill">
@@ -459,6 +473,8 @@ export default function KnowledgeGapsPage() {
           </VStack>
         )}
       </Drawer>
+        </>
+      )}
     </PageContainer>
   );
 }

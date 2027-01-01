@@ -21,7 +21,7 @@ export interface GatewayHealthResponse {
   };
   database: {
     connected: boolean;
-    chunkCount: number;
+    chunkCount?: number;
     embeddedChunkCount?: number;
     error?: string;
   };
@@ -65,7 +65,7 @@ export interface LegalDomainItem {
 export interface LegalDomainsResponse {
   totalChunks: number;
   domains: LegalDomainItem[];
-  isOfflineFallback?: boolean;
+  errorMessage?: string;
 }
 
 export interface LegalSearchResultItem {
@@ -99,7 +99,6 @@ export interface LegalSearchResponse {
   limit?: number;
   searchMode?: 'browse' | 'search';
   results: LegalSearchResultItem[];
-  isOfflineFallback?: boolean;
   errorMessage?: string;
   retrievalMode?: 'hybrid_pgvector' | 'lexical_fallback';
 }
@@ -127,7 +126,7 @@ export interface AdminSystemStats {
   systemConfigsCount: number;
   chatSessionsCount: number;
   chatMessagesCount: number;
-  groundedRatioPercent: number;
+  groundedRatioPercent: number | null;
   lastUpdated: string;
 }
 
@@ -311,6 +310,16 @@ export interface LoginResponse {
   error?: string;
 }
 
+/**
+ * Đọc danh sách từ route admin. Lỗi hoặc dữ liệu sai dạng thì ném ra cho trang hiển thị,
+ * mảng rỗng là kết quả hợp lệ.
+ */
+async function fetchAdminList<T>(url: string, params?: Record<string, string>): Promise<T[]> {
+  const data = await httpClient.get<unknown>(url, params ? { params } : undefined);
+  if (!Array.isArray(data)) throw new Error(`Phản hồi không hợp lệ từ ${url}`);
+  return data as T[];
+}
+
 // Lấy Gateway URL an toàn, chống hardcode
 export function getGatewayBaseUrl(): string {
   if (typeof window !== 'undefined') {
@@ -385,7 +394,7 @@ export async function fetchGatewayHealth(): Promise<GatewayHealthResponse> {
       dependencies: raw?.dependencies,
       database: {
         connected: Boolean(dbConnected),
-        chunkCount: raw?.database?.chunkCount ?? 4715,
+        chunkCount: raw?.database?.chunkCount,
         ...(typeof raw?.database?.embeddedChunkCount === 'number'
           ? { embeddedChunkCount: raw.database.embeddedChunkCount }
           : {}),
@@ -409,12 +418,11 @@ export async function fetchGatewayHealth(): Promise<GatewayHealthResponse> {
       timestamp: new Date().toISOString(),
       database: {
         connected: false,
-        chunkCount: 4715,
         error: error instanceof Error ? error.message : 'Gateway chưa sẵn sàng',
       },
       llm: {
-        configured: true,
-        model: 'gemini-2.5-flash',
+        configured: false,
+        model: '',
       },
     };
   }
@@ -437,46 +445,10 @@ export async function fetchLegalDomains(): Promise<LegalDomainsResponse> {
       };
     }
   } catch {
-    // Fallback đồng bộ theo đúng 4 lĩnh vực đang có dữ liệu khi Gateway offline
+    // Rơi xuống kết quả lỗi bên dưới
   }
 
-  return {
-    totalChunks: 4715,
-    isOfflineFallback: true,
-    domains: [
-      {
-        code: 'TRAFFIC',
-        name: 'Giao thông đường bộ',
-        description: 'Nghị định 168/2024/NĐ-CP & Luật TTATGTĐB 36/2024/QH15',
-        chunkCount: 1841,
-        documents: [
-          { docNumber: '168/2024/NĐ-CP', title: 'Nghị định 168/2024/NĐ-CP (Xử phạt GTĐB & trừ điểm GPLX)', chunkCount: 1051 },
-          { docNumber: '36/2024/QH15', title: 'Luật Trật tự, an toàn giao thông đường bộ 2024', chunkCount: 790 },
-        ],
-      },
-      {
-        code: 'LABOR',
-        name: 'Lao động & Tiền lương',
-        description: 'Bộ luật Lao động 2019 (45/2019/QH14)',
-        chunkCount: 843,
-        documents: [{ docNumber: '45/2019/QH14', title: 'Bộ luật Lao động 2019', chunkCount: 843 }],
-      },
-      {
-        code: 'SOCIAL_INSURANCE',
-        name: 'Bảo hiểm xã hội',
-        description: 'Luật Bảo hiểm xã hội 2024 (41/2024/QH15)',
-        chunkCount: 810,
-        documents: [{ docNumber: '41/2024/QH15', title: 'Luật Bảo hiểm xã hội 2024', chunkCount: 810 }],
-      },
-      {
-        code: 'HOUSING',
-        name: 'Nhà ở & Cư trú',
-        description: 'Luật Nhà ở 2023 (27/2023/QH15)',
-        chunkCount: 1221,
-        documents: [{ docNumber: '27/2023/QH15', title: 'Luật Nhà ở 2023', chunkCount: 1221 }],
-      },
-    ],
-  };
+  return { totalChunks: 0, domains: [], errorMessage: 'Không tải được danh sách lĩnh vực từ Gateway.' };
 }
 
 /**
@@ -574,84 +546,26 @@ export async function searchLaws(
       };
     }
 
-    // Chỉ fallback khi thực sự offline / mất kết nối mạng tới Gateway
     return {
       query,
       domain,
       docNumber: options?.docNumber,
-      total: 1,
-      totalMatches: 1,
-      page: 1,
+      total: 0,
+      totalMatches: 0,
+      page,
       limit,
-      searchMode: 'search',
-      isOfflineFallback: true,
-      results: [
-        {
-          id: 'chunk-offline-sample',
-          document_number: '168/2024/NĐ-CP',
-          article_number: 'Điều 6',
-          clause_number: 'Khoản 6',
-          point_number: 'Điểm c',
-          full_reference: 'Điểm c Khoản 6 Điều 6 Nghị định 168/2024/NĐ-CP',
-          title: 'Điểm c Khoản 6 Điều 6 Nghị định 168/2024/NĐ-CP',
-          domain: domain || 'TRAFFIC',
-          content:
-            'Phạt tiền từ 6.000.000 đồng đến 8.000.000 đồng đối với người điều khiển xe ô tô trên đường mà trong máu hoặc hơi thở có nồng độ cồn nhưng chưa vượt quá 50 miligam/100 mililít máu hoặc chưa vượt quá 0,25 miligam/1 lít khí thở.',
-          score: 0.95,
-          similarity: 0.95,
-        },
-      ],
+      results: [],
+      errorMessage: 'Không kết nối được tới Gateway. Vui lòng thử lại.',
     };
   }
 }
-
-// ==========================================
-// 3. Module Khoảng Trống Tri Thức (Gaps)
-// ==========================================
 
 /**
  * Lấy danh sách câu hỏi chưa được giải quyết (Knowledge Gaps)
  * Gọi Route Handler /api/gaps kết nối Supabase Cloud trực tiếp
  */
 export async function fetchUnresolvedQueries(): Promise<UnresolvedQueryItem[]> {
-  if (typeof window !== 'undefined') {
-    try {
-      const data = await httpClient.get<UnresolvedQueryItem[]>('/api/gaps');
-      if (Array.isArray(data) && data.length > 0) {
-        return data;
-      }
-    } catch {
-      // Tự động chuyển sang fallback dự phòng khi offline
-    }
-  }
-
-  // Dữ liệu mẫu kết nối bảng unresolved_queries của Supabase
-  return [
-    {
-      id: '1',
-      query_text: 'quy định về nuôi thú cưng tại chung cư 2026',
-      domain: 'Nhà ở',
-      hit_count: 2,
-      status: 'unreviewed',
-      created_at: new Date().toISOString(),
-    },
-    {
-      id: '2',
-      query_text: 'Thủ tục xin cấp lại giấy phép xây dựng nhà ở riêng lẻ bị mất?',
-      domain: 'Nhà ở',
-      hit_count: 14,
-      status: 'unreviewed',
-      created_at: new Date(Date.now() - 3600 * 1000 * 24).toISOString(),
-    },
-    {
-      id: '3',
-      query_text: 'Hợp đồng lao động bằng văn bản điện tử có giá trị như bản giấy không?',
-      domain: 'Lao động',
-      hit_count: 9,
-      status: 'unreviewed',
-      created_at: new Date(Date.now() - 3600 * 1000 * 48).toISOString(),
-    },
-  ];
+  return fetchAdminList<UnresolvedQueryItem>('/api/gaps');
 }
 
 /**
@@ -696,43 +610,7 @@ export async function updateUnresolvedQueryStatus(
  * Lấy danh sách cấu hình động của hệ thống từ Supabase Cloud
  */
 export async function fetchSystemConfigs(): Promise<SystemConfigItem[]> {
-  if (typeof window !== 'undefined') {
-    try {
-      const data = await httpClient.get<SystemConfigItem[]>('/api/configs');
-      if (Array.isArray(data) && data.length > 0) {
-        return data;
-      }
-    } catch {
-      // Fallback
-    }
-  }
-
-  return [
-    {
-      key: 'search_weights',
-      value: { bigram: 0.4, keyword: 0.25, unigram: 0.35, citationDocBonus: 0.15, citationArticleBonus: 0.35 },
-      description: 'Trọng số thuật toán chấm điểm tìm kiếm',
-      updated_at: new Date().toISOString(),
-    },
-    {
-      key: 'confidence_threshold',
-      value: 0.65,
-      description: 'Ngưỡng tin cậy tối thiểu để trả lời căn cứ pháp lý',
-      updated_at: new Date().toISOString(),
-    },
-    {
-      key: 'hybrid_search_weights',
-      value: { vector_weight: 0.7, text_weight: 0.3 },
-      description: 'Trọng số kết hợp giữa tìm kiếm ngữ nghĩa Vector và Full-Text Search tsvector',
-      updated_at: new Date().toISOString(),
-    },
-    {
-      key: 'stop_words_vietnamese',
-      value: ['là', 'của', 'những', 'các', 'được', 'cho', 'với', 'trong'],
-      description: 'Danh sách từ dừng lọc bỏ trước khi tính toán tsvector FTS',
-      updated_at: new Date().toISOString(),
-    },
-  ];
+  return fetchAdminList<SystemConfigItem>('/api/configs');
 }
 
 /**
@@ -781,60 +659,21 @@ export async function updateSystemConfig(
  * Lấy số liệu thống kê tổng hợp của 5 bảng cơ sở dữ liệu
  */
 export async function fetchAdminStats(): Promise<AdminSystemStats> {
-  if (typeof window !== 'undefined') {
-    try {
-      return await httpClient.get<AdminSystemStats>('/api/stats');
-    } catch {
-      // Fallback
-    }
-  }
-
-  return {
-    legalChunksCount: 4715,
-    unresolvedQueriesCount: 5,
-    unresolvedPendingCount: 2,
-    systemConfigsCount: 3,
-    chatSessionsCount: 12,
-    chatMessagesCount: 48,
-    groundedRatioPercent: 100,
-    lastUpdated: new Date().toISOString(),
-  };
+  return httpClient.get<AdminSystemStats>('/api/stats');
 }
 
 /**
  * Lấy danh sách các phiên trò chuyện của công dân
  */
 export async function fetchChatSessions(): Promise<ChatSessionAdminView[]> {
-  if (typeof window !== 'undefined') {
-    try {
-      const data = await httpClient.get<ChatSessionAdminView[]>('/api/sessions');
-      if (Array.isArray(data) && data.length > 0) {
-        return data;
-      }
-    } catch {
-      // Fallback
-    }
-  }
-  return [];
+  return fetchAdminList<ChatSessionAdminView>('/api/sessions');
 }
 
 /**
  * Lấy tin nhắn chi tiết của một phiên trò chuyện
  */
 export async function fetchChatSessionMessages(sessionId: string): Promise<ChatMessageAdminView[]> {
-  if (typeof window !== 'undefined') {
-    try {
-      const data = await httpClient.get<ChatMessageAdminView[]>('/api/sessions', {
-        params: { id: sessionId },
-      });
-      if (Array.isArray(data)) {
-        return data;
-      }
-    } catch {
-      // Fallback
-    }
-  }
-  return [];
+  return fetchAdminList<ChatMessageAdminView>('/api/sessions', { id: sessionId });
 }
 
 // ==========================================
@@ -953,47 +792,20 @@ export async function auditContractDirect(
       auditedAt: reportObj?.auditedAt || new Date().toISOString(),
     };
   } catch (err: unknown) {
-    // Không che giấu lỗi HTTP 4xx/5xx hoặc Gateway Timeout bằng mock RENTAL giả
-    if (err instanceof HttpError && (err.status >= 400 || err.isTimeout)) {
+    // Mọi lỗi đều trả báo cáo lỗi, không bao giờ trả kết quả thẩm định thay thế
+    let detailMessage = 'Không kết nối được tới Gateway. Vui lòng thử lại.';
+    if (err instanceof HttpError && err.isTimeout) {
+      detailMessage = 'Gateway xử lý thẩm định hợp đồng quá thời gian (timeout). Vui lòng thử lại.';
+    } else if (err instanceof HttpError && err.status >= 400) {
       const errBody = err.data as Record<string, any> | null;
-      const detailMessage = err.isTimeout
-        ? 'Gateway xử lý thẩm định hợp đồng quá thời gian (timeout). Vui lòng thử lại.'
-        : errBody?.error?.message || errBody?.message || err.message;
-      return {
-        overallRisk: 'YELLOW',
-        riskScore: 0,
-        summary: detailMessage,
-        findings: [],
-        errorMessage: detailMessage,
-        auditedAt: new Date().toISOString(),
-      };
+      detailMessage = errBody?.error?.message || errBody?.message || err.message;
     }
-
-    // Chỉ fallback khi thực sự offline / mất kết nối mạng tới Gateway
     return {
       overallRisk: 'YELLOW',
-      riskScore: 45,
-      summary:
-        'Chế độ ngoại tuyến: không kết nối được tới Gateway. Hiển thị kết quả mẫu minh họa.',
-      findings: [
-        {
-          clauseTitle: 'Điều 4: Tiền đặt cọc',
-          riskLevel: 'RED',
-          issue:
-            'Điều khoản quy định bên thuê mất trắng 100% tiền cọc ngay khi chậm nộp tiền thuê 3 ngày mà không có thỏa thuận gia hạn.',
-          recommendation:
-            'Cần bổ sung thời gian gia hạn tối thiểu 15 ngày và điều kiện hoàn cọc theo Điều 328 Bộ luật Dân sự 2015.',
-          legalBasis: 'Điều 328 Bộ luật Dân sự 2015',
-        },
-        {
-          clauseTitle: 'Điều 7: Chấm dứt hợp đồng',
-          riskLevel: 'YELLOW',
-          issue: 'Bên cho thuê có quyền lấy lại nhà bất cứ lúc nào chỉ cần báo trước 3 ngày.',
-          recommendation:
-            'Theo khoản 4 Điều 132 Luật Nhà ở 2023, thời hạn báo trước tối thiểu phải là 30 ngày.',
-          legalBasis: 'Khoản 4 Điều 132 Luật Nhà ở 2023',
-        },
-      ],
+      riskScore: 0,
+      summary: detailMessage,
+      findings: [],
+      errorMessage: detailMessage,
       auditedAt: new Date().toISOString(),
     };
   }

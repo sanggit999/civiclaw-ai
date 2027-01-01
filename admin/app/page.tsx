@@ -16,6 +16,7 @@ import {
 } from '@astryxdesign/core';
 import { StatCard } from '@/components/StatCard';
 import { PageContainer } from '@/components/PageContainer';
+import { LoadErrorBanner } from '@/components/LoadErrorBanner';
 import {
   fetchGatewayHealth,
   fetchAdminStats,
@@ -48,13 +49,17 @@ export default function DashboardPage() {
   const [refreshIntervalSec, setRefreshIntervalSec] = useState<number>(30); // 30s polling
   const [lastRefreshedAt, setLastRefreshedAt] = useState<string>('');
 
+  const [statsError, setStatsError] = useState(false);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
       const [healthData, statsData] = await Promise.all([
         fetchGatewayHealth(),
-        fetchAdminStats(),
+        // Lỗi số liệu không được làm mất phần health của trang
+        fetchAdminStats().catch(() => null),
       ]);
+      setStatsError(statsData === null);
       setHealth(healthData);
       setStats(statsData);
       setLastRefreshedAt(new Date().toLocaleTimeString('vi-VN'));
@@ -294,22 +299,25 @@ export default function DashboardPage() {
     </HStack>
   );
 
-  const DEFAULT_CHUNKS_FALLBACK = 8666;
   const totalGapsCount = stats?.unresolvedQueriesCount ?? 0;
   const pendingGapsCount = stats?.unresolvedPendingCount ?? 0;
   const resolvedGapsCount = Math.max(0, totalGapsCount - pendingGapsCount);
   const resolvedGapPercent =
     totalGapsCount > 0 ? Math.round((resolvedGapsCount / totalGapsCount) * 100) : 100;
   // Ưu tiên số chunk live từ Gateway health trước để không bị fallback DB đè
-  const totalChunksCount =
-    health?.database?.chunkCount ?? stats?.legalChunksCount ?? DEFAULT_CHUNKS_FALLBACK;
+  const totalChunksCount = health?.database?.chunkCount ?? stats?.legalChunksCount;
+  const totalChunksLabel = totalChunksCount?.toLocaleString('vi-VN') ?? '—';
 
   return (
     <PageContainer
       title="Bảng Điều Khiển Trung Tâm CivicLaw AI"
-      description={`Giám sát vận hành Central API Gateway, kiểm soát ${totalChunksCount.toLocaleString('vi-VN')} chunks pháp luật và luồng kiểm toán pháp lý thời gian thực.`}
+      description={`Giám sát vận hành Central API Gateway, kiểm soát ${totalChunksLabel} chunks pháp luật và luồng kiểm toán pháp lý thời gian thực.`}
       headerEndContent={headerActions}
     >
+      {statsError && (
+        <LoadErrorBanner message="Không tải được số liệu thống kê." onRetry={loadData} />
+      )}
+
       {/* 1. Thanh Cảnh Báo Nghiệp Vụ Ngoại Lệ (Linear/SaaS Anomaly Alert) */}
       {pendingGapsCount > 0 && (
         <div
@@ -367,7 +375,7 @@ export default function DashboardPage() {
           <StatCard
             icon="📚"
             title="Kho Dữ Liệu Pháp Luật"
-            value={totalChunksCount}
+            value={totalChunksCount ?? '—'}
             unit="chunks"
             subtitle="7 Văn bản: NĐ 168/2024, Luật 36/2024, BLLĐ 2019, BHXH 2024, Nhà ở 2023, BLDS 2015, Đất đai 2024"
             badgeLabel={
@@ -377,16 +385,18 @@ export default function DashboardPage() {
             }
             badgeVariant="teal"
             progress={
-              typeof health?.database?.embeddedChunkCount === 'number' && totalChunksCount > 0
+              typeof health?.database?.embeddedChunkCount === 'number' && totalChunksCount
                 ? Math.round((health.database.embeddedChunkCount / totalChunksCount) * 100)
-                : 100
+                : 0
             }
             progressVariant="success"
             trendLabel={
               typeof health?.database?.embeddedChunkCount === 'number' &&
-              health.database.embeddedChunkCount >= totalChunksCount
+              health.database.embeddedChunkCount >= (totalChunksCount ?? Infinity)
                 ? '100% Vector'
-                : 'Đã Đồng Bộ'
+                : totalChunksCount === undefined
+                  ? 'Chưa rõ'
+                  : 'Đã Đồng Bộ'
             }
             trendPositive={true}
           />
@@ -394,6 +404,7 @@ export default function DashboardPage() {
 
         <StackItem size="fill">
           {(() => {
+            const isLlmReady = Boolean(health?.llm?.configured);
             const isPrimaryOpen = health?.llm?.circuitState === 'OPEN';
             const isRoleDegraded =
               !isPrimaryOpen &&
@@ -402,7 +413,9 @@ export default function DashboardPage() {
                   ? Object.values(health.llm.roles).some((r) => r?.state === 'OPEN')
                   : false));
             const isDegradedOrOpen = isPrimaryOpen || isRoleDegraded;
-            const badgeLabel = isPrimaryOpen
+            const badgeLabel = !isLlmReady
+              ? 'Chưa rõ'
+              : isPrimaryOpen
               ? 'Circuit: OPEN'
               : isRoleDegraded
                 ? 'Circuit: DEGRADED'
@@ -423,17 +436,19 @@ export default function DashboardPage() {
                     : '100% Căn cứ pháp lý • Zero Bịa đặt (No Hallucination)'
                 }
                 badgeLabel={badgeLabel}
-                badgeVariant={isDegradedOrOpen ? 'warning' : 'blue'}
-                progress={isPrimaryOpen ? 40 : isRoleDegraded ? 70 : 100}
-                progressVariant={isDegradedOrOpen ? 'warning' : 'accent'}
+                badgeVariant={!isLlmReady || isDegradedOrOpen ? 'warning' : 'blue'}
+                progress={!isLlmReady ? 0 : isPrimaryOpen ? 40 : isRoleDegraded ? 70 : 100}
+                progressVariant={!isLlmReady || isDegradedOrOpen ? 'warning' : 'accent'}
                 trendLabel={
-                  isPrimaryOpen
+                  !isLlmReady
+                    ? 'Chưa kết nối'
+                    : isPrimaryOpen
                     ? 'Extractive Mode'
                     : isRoleDegraded
                       ? 'Một Role Suy Giảm'
                       : 'Thời gian thực'
                 }
-                trendPositive={!isDegradedOrOpen}
+                trendPositive={isLlmReady && !isDegradedOrOpen}
               />
             );
           })()}
@@ -445,14 +460,20 @@ export default function DashboardPage() {
           <StatCard
             icon="💬"
             title="Phiên Tư Vấn Công Dân"
-            value={stats?.chatSessionsCount ?? 0}
+            value={stats?.chatSessionsCount ?? '—'}
             unit="phiên"
-            subtitle={`Tổng cộng: ${stats?.chatMessagesCount ?? 0} tin nhắn pháp lý trao đổi`}
+            subtitle={`Tổng cộng: ${stats?.chatMessagesCount ?? '—'} tin nhắn pháp lý trao đổi`}
             badgeLabel="Chat CRM"
             badgeVariant="blue"
-            trendLabel={stats ? `${stats.groundedRatioPercent}% Grounded` : 'Đang đồng bộ'}
+            trendLabel={
+              !stats
+                ? 'Chưa có số liệu'
+                : stats.groundedRatioPercent === null
+                  ? 'Chưa có tin nhắn'
+                  : `${stats.groundedRatioPercent}% Grounded`
+            }
             trendPositive={true}
-            progress={stats?.groundedRatioPercent ?? 100}
+            progress={stats?.groundedRatioPercent ?? 0}
             progressVariant="accent"
           />
         </StackItem>
@@ -461,18 +482,20 @@ export default function DashboardPage() {
           <StatCard
             icon="⚠️"
             title="Khoảng Trống Tri Thức"
-            value={pendingGapsCount}
+            value={stats ? pendingGapsCount : '—'}
             unit="chờ xử lý"
             subtitle={
-              totalGapsCount > 0
+              !stats
+                ? 'Chưa có số liệu'
+                : totalGapsCount > 0
                 ? `Đã xử lý ${resolvedGapsCount}/${totalGapsCount} câu hỏi ghi nhận (Tỷ lệ: ${resolvedGapPercent}%)`
                 : 'Chưa phát sinh câu hỏi ngoài kho dữ liệu'
             }
-            badgeLabel={pendingGapsCount > 0 ? 'CẦN CHÚ Ý' : 'ĐÃ HOÀN TẤT'}
-            badgeVariant={pendingGapsCount > 0 ? 'warning' : 'success'}
-            progress={totalGapsCount > 0 ? resolvedGapPercent : 100}
+            badgeLabel={!stats ? 'CHƯA RÕ' : pendingGapsCount > 0 ? 'CẦN CHÚ Ý' : 'ĐÃ HOÀN TẤT'}
+            badgeVariant={!stats || pendingGapsCount > 0 ? 'warning' : 'success'}
+            progress={!stats ? 0 : totalGapsCount > 0 ? resolvedGapPercent : 100}
             progressVariant={pendingGapsCount > 0 ? 'warning' : 'success'}
-            trendLabel={pendingGapsCount > 0 ? 'Cần Triage' : 'Ổn định'}
+            trendLabel={!stats ? 'Chưa có số liệu' : pendingGapsCount > 0 ? 'Cần Triage' : 'Ổn định'}
             trendPositive={pendingGapsCount === 0}
           />
         </StackItem>
@@ -517,7 +540,7 @@ export default function DashboardPage() {
             Tác vụ Quản trị Thường dùng:
           </Text>
           <Button
-            label={`⚖️ Tra cứu Kho Luật (${totalChunksCount.toLocaleString('vi-VN')} chunks)`}
+            label={`⚖️ Tra cứu Kho Luật (${totalChunksLabel} chunks)`}
             variant="primary"
             size="sm"
             href="/laws"

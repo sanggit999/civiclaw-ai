@@ -16,6 +16,7 @@ import {
 } from '@astryxdesign/core';
 import { StatCard } from '@/components/StatCard';
 import { PageContainer } from '@/components/PageContainer';
+import { LoadErrorBanner } from '@/components/LoadErrorBanner';
 import {
   auditContractDirect,
   fetchContractVersions,
@@ -308,16 +309,9 @@ export default function ContractPlaygroundPage() {
       </Card>
 
       {report?.errorMessage && (
-        <Banner
-          status="warning"
-          title="Không Thể Hoàn Tất Kiểm Toán Hợp Đồng"
-          description={report.errorMessage}
-          isDismissable
-          onDismiss={() => setReport(null)}
-        />
+        <LoadErrorBanner message={report.errorMessage} onRetry={() => handleRunAudit(false)} />
       )}
 
-      {/* Kết quả kiểm toán pháp lý */}
       {report && !report.errorMessage && (
         <VStack gap={4}>
           {/* Thẻ chỉ số rủi ro */}
