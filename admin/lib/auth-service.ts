@@ -173,26 +173,26 @@ export async function verifyAdminCredentials(
   const targetEmail = config.defaultEmail;
   const targetPassword = config.defaultPassword;
 
-  if (targetEmail && targetPassword && email.toLowerCase() === targetEmail.toLowerCase()) {
-    if (password === targetPassword) {
-      return {
-        success: true,
-        user: {
-          id: 'admin-local-master-001',
-          email: targetEmail,
-          role: 'superadmin',
-          fullName: 'Quản Trị Viên Hệ Thống',
-        },
-      };
-    }
+  if (
+    targetEmail &&
+    targetPassword &&
+    email.toLowerCase() === targetEmail.toLowerCase() &&
+    password === targetPassword
+  ) {
     return {
-      success: false,
-      error: 'Mật khẩu quản trị không chính xác.',
+      success: true,
+      user: {
+        id: 'admin-local-master-001',
+        email: targetEmail,
+        role: 'superadmin',
+        fullName: 'Quản Trị Viên Hệ Thống',
+      },
     };
   }
 
+  // Một câu cho mọi trường hợp sai, không để lộ email nào là admin
   return {
     success: false,
-    error: 'Tài khoản quản trị không tồn tại hoặc mật khẩu không chính xác.',
+    error: 'Email hoặc mật khẩu không chính xác.',
   };
 }

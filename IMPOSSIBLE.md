@@ -69,7 +69,7 @@ Làm lần lượt, mỗi mục một spec. "Kiểm chứng" theo quy ước đ�
     
 Việc nhỏ, gộp khi tiện:
 
-- Web admin: đăng nhập chưa giới hạn số lần thử. (Dữ liệu giả khi DB lỗi hoặc rỗng và câu trả lời viết cứng sai mức phạt đã gỡ ở spec 048.)
+- Web admin: đăng nhập đã giới hạn 5 lần / 15 phút (spec 052). Còn lại: bộ đếm trong RAM; bơm email rác liên tục thì chặn được người đăng nhập; chưa rõ giới hạn của Supabase Auth khi gọi thẳng. (Dữ liệu giả khi DB lỗi hoặc rỗng và câu trả lời viết cứng sai mức phạt đã gỡ ở spec 048.)
 - `/mcp` còn trả lỗi gốc (hồ sơ người dùng, body sai).
 - `/sessions`: hai số "Tổng" đã đúng (spec 050). Còn lại: chỉ xem được 30 phiên gần nhất, chưa có phân trang; trình đọc màn hình có thể bỏ qua ký tự "—" khi chưa có số liệu (reviewer 050).
 - `/health` đã phản ánh DB (spec 051). Còn lại: Dashboard chờ cả số liệu (hạn 15s) mới hiện trạng thái, nên DB treo thì thẻ ghi "Đang kiểm tra" lâu; Ollama tắt và số chunk đo lúc khởi động chưa được phản ánh (reviewer 051).
