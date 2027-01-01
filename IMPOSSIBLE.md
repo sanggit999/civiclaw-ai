@@ -14,7 +14,7 @@ Cập nhật: 01/01/2027, tại commit `023cbf9` (mục D, E). Mục A đến C 
 - **Tiêu chí trượt:** CLAUDE.md §2: chỉ đóng spec khi `npm test` đã XANH; Definition of Done: test pass 100%.
 - **Hiện tượng:** chạy từ `d:\civiclaw-ai` (ổ đĩa viết thường) ra "2 passed, no tests". Chạy từ `D:\` ra 307/307 test pass.
 - **Kiểm chứng:** Đã chạy (`npx vitest run specs/001`).
-- **Tạm thời:** đã ghi cảnh báo vào rule môi trường (spec 034); lỗi gốc chưa sửa.
+- **Tạm thời:** đã ghi cảnh báo vào rule môi trường (spec 034). Spec 048: chạy 0 test thì thoát mã lỗi, không còn báo xanh; nguyên nhân ở ổ đĩa viết thường chưa sửa.
 
 ### A2. Cache cũ có thể sống lại sau khi restart gateway
 - **Mục tiêu:** đổi cấu hình trên `/configs` thì cache cũ mất hiệu lực (spec 032).
@@ -64,14 +64,15 @@ Làm lần lượt, mỗi mục một spec. "Kiểm chứng" theo quy ước đ�
 | D10 | ~~Tra cứu qua `/mcp` không ghi câu hỏi nhưng vẫn trả thông báo "đã ghi nhận"~~ Đã sửa ở spec 043 | Thông báo sai | Đọc code (reviewer 042) |
 | D5 | Cache cũ sống lại sau khi restart (mục A2); cache MCP trả kết quả mà không kiểm lại ngưỡng (reviewer 044) | Dữ liệu cũ | Đọc code |
 | D6 | Chưa kiểm nội dung câu trả lời so với nguồn; chỉ kiểm trích dẫn | Chất lượng, việc lớn | Đọc code |
-| D7 | Test báo xanh khi chạy từ `d:\` (mục A1) | Chốt chặn | Đã chạy |
+| D7 | ~~Test báo xanh khi chạy từ `d:\` (mục A1)~~ Đã sửa ở spec 048: 0 test là lỗi. Vẫn phải chạy từ `D:\` | Chốt chặn | Test |
 | D8 | ~~Embedding mới 22% (mục B1), phụ thuộc quota~~ Đã sửa ở spec 045: bge-m3 chạy local, đủ 8.666/8.666 ở cột `embedding_local` | Dữ liệu | Test, review, đo trên DB thật |
-
+    
 Việc nhỏ, gộp khi tiện:
 
-- Web admin: đăng nhập chưa giới hạn số lần thử; `sessions`, `stats` trả dữ liệu giả khi DB lỗi (reviewer 040).
+- Web admin: đăng nhập chưa giới hạn số lần thử. (Dữ liệu giả khi DB lỗi hoặc rỗng và câu trả lời viết cứng sai mức phạt đã gỡ ở spec 048.)
 - `/mcp` còn trả lỗi gốc (hồ sơ người dùng, body sai).
-- `civic-law-agent.ts` còn câu trả lời mẫu viết cứng dữ liệu luật, dùng khi không có RAG pipeline. Số liệu trong đó sai: vượt đèn đỏ xe máy ghi 800.000 đến 1.000.000 đồng tại Điểm đ Khoản 3 Điều 6, trong khi kho luật là 4 đến 6 triệu tại Điểm c Khoản 7 Điều 7.
+- Web admin còn số viết cứng, chưa gỡ: Dashboard có 5 dòng "hoạt động", thẻ "99.9%" và thẻ "Độ Chuẩn Xác Trích Dẫn 100%"; `AdminShell` hiện người dùng mặc định khi không lấy được (reviewer 048).
+- Spec 048 (mức Minor): phản hồi kiểm toán 200 sai dạng hiện thành "AN TOÀN" điểm 0; "Thử lại" ở `/contracts` tạo hồ sơ mới khi lần lỗi là "phiên bản mới"; `/laws` lỗi vẫn kèm dòng "Không tìm thấy điều khoản"; `fetchContractVersions` nuốt lỗi; Dashboard thiếu số liệu vẫn tô xu hướng tích cực; `/configs` rỗng hiện form mặc định kèm thông báo.
 - Spec 045 (mức Minor): cache không phân biệt nhà cung cấp embedding; `run-eval.mjs` bỏ qua `EMBEDDING_PROVIDER`; Ollama treo thì mỗi câu chờ 30 giây; lỗi khi đếm vector bị nuốt.
 - Chat không đọc cache câu trả lời (reviewer 038, chưa tự kiểm).
 - Tên lĩnh vực ngoài phạm vi: từ khoá thắng phân loại, có thể gán nhầm; danh sách nhãn lặp ở prompt và code.

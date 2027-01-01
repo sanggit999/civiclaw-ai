@@ -8,8 +8,14 @@ export interface AdminSystemStats {
   systemConfigsCount: number;
   chatSessionsCount: number;
   chatMessagesCount: number;
-  groundedRatioPercent: number;
+  groundedRatioPercent: number | null;
   lastUpdated: string;
+}
+
+/** Trả 503 với thông báo chung; lỗi gốc chỉ ghi ở log server */
+function loadFailed(cause: unknown) {
+  console.error('[api/stats] Không đọc được số liệu:', cause);
+  return NextResponse.json({ error: 'Không tải được số liệu thống kê.' }, { status: 503 });
 }
 
 /**
@@ -17,61 +23,44 @@ export interface AdminSystemStats {
  * Dành riêng cho bảng điều khiển quản trị CivicLaw AI
  */
 export async function GET() {
-  const DEFAULT_CHUNKS_COUNT = 8666;
-  const fallbackStats: AdminSystemStats = {
-    legalChunksCount: DEFAULT_CHUNKS_COUNT,
-    unresolvedQueriesCount: 0,
-    unresolvedPendingCount: 0,
-    systemConfigsCount: 3,
-    chatSessionsCount: 0,
-    chatMessagesCount: 0,
-    groundedRatioPercent: 100,
-    lastUpdated: new Date().toISOString(),
-  };
-
   const supabase = getSupabaseServerClient();
-  if (!supabase) {
-    return NextResponse.json(fallbackStats);
-  }
+  if (!supabase) return loadFailed('Supabase chưa được cấu hình');
 
   try {
+    const count = (table: string) => supabase.from(table).select('*', { count: 'exact', head: true });
+
     // Truy vấn song song số lượng bản ghi của 5 bảng
-    const [
-      chunksRes,
-      gapsTotalRes,
-      gapsPendingRes,
-      configsRes,
-      sessionsRes,
-      messagesRes,
-      groundedMessagesRes,
-    ] = await Promise.all([
-      supabase.from('legal_chunks').select('*', { count: 'exact', head: true }),
-      supabase.from('unresolved_queries').select('*', { count: 'exact', head: true }),
-      supabase.from('unresolved_queries').select('*', { count: 'exact', head: true }).eq('status', 'unreviewed'),
-      supabase.from('system_configs').select('*', { count: 'exact', head: true }),
-      supabase.from('chat_sessions').select('*', { count: 'exact', head: true }),
-      supabase.from('chat_messages').select('*', { count: 'exact', head: true }),
-      supabase.from('chat_messages').select('*', { count: 'exact', head: true }).eq('is_grounded', true),
+    const results = await Promise.all([
+      count('legal_chunks'),
+      count('unresolved_queries'),
+      count('unresolved_queries').eq('status', 'unreviewed'),
+      count('system_configs'),
+      count('chat_sessions'),
+      count('chat_messages'),
+      count('chat_messages').eq('is_grounded', true),
     ]);
 
-    const totalMessages = messagesRes.count ?? 48;
-    const groundedMessages = groundedMessagesRes.count ?? totalMessages;
-    const groundedRatio = totalMessages > 0 ? Math.round((groundedMessages / totalMessages) * 100) : 100;
+    // Một phép đếm hỏng là hỏng cả bảng số liệu: không thay bằng số mặc định
+    const failed = results.find((r) => r.error || r.count === null);
+    if (failed) return loadFailed(failed.error ?? 'Phép đếm không trả kết quả');
+
+    const [chunks, gapsTotal, gapsPending, configs, sessions, messages, grounded] = results.map(
+      (r) => r.count as number
+    );
 
     const stats: AdminSystemStats = {
-      legalChunksCount: chunksRes.count ?? DEFAULT_CHUNKS_COUNT,
-      unresolvedQueriesCount: gapsTotalRes.count ?? 5,
-      unresolvedPendingCount: gapsPendingRes.count ?? 2,
-      systemConfigsCount: configsRes.count ?? 3,
-      chatSessionsCount: sessionsRes.count ?? 12,
-      chatMessagesCount: totalMessages,
-      groundedRatioPercent: groundedRatio,
+      legalChunksCount: chunks,
+      unresolvedQueriesCount: gapsTotal,
+      unresolvedPendingCount: gapsPending,
+      systemConfigsCount: configs,
+      chatSessionsCount: sessions,
+      chatMessagesCount: messages,
+      groundedRatioPercent: messages > 0 ? Math.round((grounded / messages) * 100) : null,
       lastUpdated: new Date().toISOString(),
     };
 
     return NextResponse.json(stats);
-  } catch (error) {
-    // Trả về fallback an toàn khi gặp sự cố mạng hoặc phân quyền
-    return NextResponse.json(fallbackStats);
+  } catch (cause: unknown) {
+    return loadFailed(cause);
   }
 }

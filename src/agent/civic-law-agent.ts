@@ -378,8 +378,8 @@ export class CivicLawAgent {
           return response;
         }
 
-        // Fallback khi không có RAG pipeline (In-memory mock/offline mode)
-        return this.createOfflineSearchFallback(input.query, input.domain);
+        // Không có RAG pipeline thì không có căn cứ để trả lời
+        return this.createNoPipelineFallback(input.domain);
       },
     });
 
@@ -1046,36 +1046,13 @@ TRUY VẤN THUẬT NGỮ PHÁP LUẬT:`;
   }
 
   /**
-   * Tạo phản hồi tìm kiếm ngoại tuyến khi không có RAG pipeline (cho Mock/Testing)
+   * Phản hồi khi không có RAG pipeline: không có dữ liệu luật nên không được trả lời nội dung
    */
-  private createOfflineSearchFallback(query: string, domain?: string): CivicLawAgentResponse {
-    const isTraffic = /vượt\s+đèn\s+đỏ|mũ\s+bảo\s+hiểm|nồng\s+độ\s+cồn|tốc\s+độ/i.test(query);
-
-    if (isTraffic) {
-      return {
-        answer: `Căn cứ Điểm đ Khoản 3 Điều 6 Nghị định 168/2024/NĐ-CP, hành vi không chấp hành hiệu lệnh của đèn tín hiệu giao thông (vượt đèn đỏ) đối với người điều khiển xe mô tô, xe gắn máy bị phạt tiền từ 800.000 đồng đến 1.000.000 đồng và bị trừ 02 điểm giấy phép lái xe.`,
-        isGrounded: true,
-        confidenceScore: 0.95,
-        citations: [
-          {
-            fullReference: 'Điểm đ Khoản 3 Điều 6 Nghị định 168/2024/NĐ-CP',
-            article: 'Điều 6',
-            clause: 'Khoản 3',
-            point: 'Điểm đ',
-            docNumber: '168/2024/NĐ-CP',
-            isVerified: true,
-          },
-        ],
-        verifiedSources: [],
-        fallbackTriggered: false,
-        domain: 'TRAFFIC',
-      };
-    }
-
+  private createNoPipelineFallback(domain?: string): CivicLawAgentResponse {
     return {
-      answer: `CivicLaw AI đã tiếp nhận câu hỏi: "${query}". Vui lòng cung cấp thêm thông tin chi tiết để hỗ trợ tra cứu chính xác.`,
+      answer: 'Hiện chưa đủ căn cứ pháp lý để trả lời câu hỏi này. Vui lòng thử lại sau.',
       isGrounded: false,
-      confidenceScore: 0.5,
+      confidenceScore: 0,
       citations: [],
       verifiedSources: [],
       fallbackTriggered: true,

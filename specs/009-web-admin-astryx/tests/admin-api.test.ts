@@ -50,7 +50,7 @@ describe('Spec 009 - Web Admin API Client & Astryx Integration', () => {
       const health = await fetchGatewayHealth();
       expect(health.status).toBe('degraded');
       expect(health.database.connected).toBe(false);
-      expect(health.database.chunkCount).toBe(4715);
+      expect(health.database.chunkCount).toBeUndefined();
       expect(health.database.error).toContain('Connection refused');
     });
   });
@@ -85,64 +85,66 @@ describe('Spec 009 - Web Admin API Client & Astryx Integration', () => {
       expect(response.results[0].article_number).toBe('Điều 5');
     });
 
-    it('Fallback về mock offline khi Gateway chưa phản hồi', async () => {
+    it('Gateway chưa phản hồi thì báo lỗi, không có kết quả thay thế (spec 048)', async () => {
       global.fetch = vi.fn().mockRejectedValue(new Error('Network error'));
 
       const response = await searchLaws('sa thải', 'Lao động');
-      expect(response.total).toBeGreaterThanOrEqual(1);
-      expect(response.results[0].content).toBeDefined();
+      expect(response.results).toEqual([]);
+      expect(response.errorMessage).toBeDefined();
     });
   });
 
   describe('Lát 4: Knowledge Gaps & Cấu Hình Động', () => {
     it('Truy xuất và cập nhật trạng thái câu hỏi chưa giải quyết', async () => {
+      global.fetch = vi.fn().mockResolvedValue(
+        new Response(JSON.stringify([{ id: '1', query_text: 'câu hỏi', hit_count: 2, status: 'unreviewed' }]), { headers: { 'content-type': 'application/json' } })
+      );
       const gaps = await fetchUnresolvedQueries();
-      expect(gaps.length).toBeGreaterThan(0);
-      expect(gaps[0].query_text).toBeDefined();
-      expect(gaps[0].hit_count).toBeGreaterThan(0);
+      expect(gaps[0].hit_count).toBe(2);
 
       const updateRes = await updateUnresolvedQueryStatus('gap-001', 'resolved');
       expect(updateRes.success).toBe(true);
       expect(updateRes.status).toBe('resolved');
     });
 
-    it('Đọc và cập nhật các tham số cấu hình động hệ thống', async () => {
+    it('Đọc cấu hình, đọc lỗi thì ném lỗi', async () => {
+      global.fetch = vi.fn().mockResolvedValue(
+        new Response(JSON.stringify([{ key: 'confidence_threshold', value: 0.65 }]), { headers: { 'content-type': 'application/json' } })
+      );
       const configs = await fetchSystemConfigs();
-      expect(configs.length).toBeGreaterThanOrEqual(3);
+      expect(configs[0].key).toBe('confidence_threshold');
 
-      const hybridCfg = configs.find((c) => c.key === 'hybrid_search_weights');
-      expect(hybridCfg).toBeDefined();
-      expect((hybridCfg?.value as Record<string, number>).vector_weight).toBe(0.7);
-
-      const updateRes = await updateSystemConfig('confidence_threshold', 0.75);
-      expect(updateRes.success).toBe(true);
-      expect(updateRes.value).toBe(0.75);
+      global.fetch = vi.fn().mockRejectedValue(new Error('offline'));
+      await expect(fetchSystemConfigs()).rejects.toThrow();
     });
   });
 
   describe('Lát 5: Admin Stats, Chat Sessions Audit & Contract Testbed', () => {
-    it('Lấy số liệu thống kê tổng hợp 5 bảng cơ sở dữ liệu', async () => {
-      const stats = await fetchAdminStats();
-      expect(stats.legalChunksCount).toBe(4715);
-      expect(stats.chatSessionsCount).toBeGreaterThan(0);
-      expect(stats.groundedRatioPercent).toBe(100);
-      expect(stats.lastUpdated).toBeDefined();
+    it('Không đọc được thống kê, phiên chat thì ném lỗi (spec 048)', async () => {
+      global.fetch = vi.fn().mockRejectedValue(new Error('offline'));
+      await expect(fetchAdminStats()).rejects.toThrow();
+      await expect(fetchChatSessions()).rejects.toThrow();
+      await expect(fetchChatSessionMessages('sess-001')).rejects.toThrow();
     });
 
-    it('Truy xuất danh sách phiên tư vấn và tin nhắn kiểm toán', async () => {
-      const sessions = await fetchChatSessions();
-      expect(Array.isArray(sessions)).toBe(true);
-
-      const messages = await fetchChatSessionMessages('sess-001');
-      expect(Array.isArray(messages)).toBe(true);
-    });
-
-    it('Rà soát hợp đồng kiểm toán pháp lý với Agentic Auditor', async () => {
+    it('Mất Gateway thì kiểm toán hợp đồng chỉ báo lỗi (spec 048)', async () => {
       global.fetch = vi.fn().mockRejectedValue(new Error('Offline test'));
       const report = await auditContractDirect('Hợp đồng thuê nhà đặt cọc 10 triệu...', 'RENTAL');
-      expect(report.overallRisk).toBeDefined();
-      expect(typeof report.riskScore).toBe('number');
-      expect(report.findings.length).toBeGreaterThan(0);
+      expect(report.findings).toEqual([]);
+      expect(report.errorMessage).toBeDefined();
+    });
+  });
+
+  describe('Đường thành công của ghi cấu hình và đọc thống kê', () => {
+    const json = (body: unknown) =>
+      vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } }));
+
+    it('updateSystemConfig và fetchAdminStats trả đúng phản hồi của route', async () => {
+      global.fetch = json({ success: true, key: 'confidence_threshold', value: 0.75 });
+      expect((await updateSystemConfig('confidence_threshold', 0.75)).value).toBe(0.75);
+
+      global.fetch = json({ legalChunksCount: 7, groundedRatioPercent: null });
+      expect((await fetchAdminStats()).legalChunksCount).toBe(7);
     });
   });
 

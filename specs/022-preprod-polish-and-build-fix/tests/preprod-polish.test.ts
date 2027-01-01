@@ -7,18 +7,17 @@ import { formatHonestFallback } from '../../../src/agent/domain-landscape.js';
 import { formatPersonalizedIdentity } from '../../../src/session/intent-router.js';
 
 describe('Spec 022: Pre-Production Polish & Admin Build Fix', () => {
-  it('t1: admin/app/laws/page.tsx sử dụng đúng props Banner (status + description) và không dùng variant/message', () => {
-    const lawsPagePath = path.resolve(process.cwd(), 'admin/app/laws/page.tsx');
-    const source = fs.readFileSync(lawsPagePath, 'utf8');
+  it('t1: banner lỗi dùng đúng props Banner (status + description) và không dùng variant/message', () => {
+    const read = (file: string) => fs.readFileSync(path.resolve(process.cwd(), file), 'utf8');
+    // Spec 048 gom banner lỗi vào component chung và bỏ banner "dữ liệu mẫu"
+    const banner = read('admin/components/LoadErrorBanner.tsx');
 
-    expect(source).toContain('<Banner');
-    expect(source).toContain('status="warning"');
-    expect(source).toContain('status="error"');
-    expect(source).toContain('description="Không thể kết nối tới API Gateway');
-    expect(source).toContain('description={errorMessage}');
+    expect(read('admin/app/laws/page.tsx')).toContain('<LoadErrorBanner');
+    expect(banner).toContain('status="error"');
+    expect(banner).toContain('description={message}');
 
-    expect(source).not.toMatch(/<Banner[^>]*variant=/s);
-    expect(source).not.toMatch(/<Banner[^>]*\bmessage=/s);
+    expect(banner).not.toMatch(/<Banner[^>]*variant=/s);
+    expect(banner).not.toMatch(/<Banner[^>]*\bmessage=/s);
   });
 
   it('t2: Đồng bộ thông điệp sang 7 văn bản luật / 6 lĩnh vực và bỏ hardcode 4.715 chunks', () => {

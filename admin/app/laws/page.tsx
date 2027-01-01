@@ -30,6 +30,7 @@ import {
   LegalDomainItem,
 } from '@/lib/api-client';
 import { PageContainer } from '@/components/PageContainer';
+import { LoadErrorBanner } from '@/components/LoadErrorBanner';
 
 const PAGE_SIZE = 20;
 
@@ -104,7 +105,8 @@ function LawsBrowserContent() {
   const [totalMatches, setTotalMatches] = useState(0);
   const [searchMode, setSearchMode] = useState<'browse' | 'search'>('browse');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [isOffline, setIsOffline] = useState(false);
+  const [domainsError, setDomainsError] = useState<string | null>(null);
+  const [domainsReloadKey, setDomainsReloadKey] = useState(0);
   const [selectedLaw, setSelectedLaw] = useState<LegalSearchResultItem | null>(null);
   const [copySuccess, setCopySuccess] = useState(false);
   const requestIdRef = useRef(0);
@@ -115,12 +117,13 @@ function LawsBrowserContent() {
     fetchLegalDomains().then((res) => {
       if (!active) return;
       setDomainsData(res.domains);
+      setDomainsError(res.errorMessage ?? null);
       if (res.totalChunks > 0) setTotalCatalogChunks(res.totalChunks);
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [domainsReloadKey]);
 
   const performSearch = useCallback(
     async (q: string, dom: string, doc: string, pageNum: number) => {
@@ -138,7 +141,6 @@ function LawsBrowserContent() {
         setResults(Array.isArray(data?.results) ? data.results : []);
         setTotalMatches(data?.totalMatches ?? data?.total ?? (Array.isArray(data?.results) ? data.results.length : 0));
         setSearchMode(data?.searchMode ?? (q.trim() ? 'search' : 'browse'));
-        setIsOffline(Boolean(data?.isOfflineFallback));
         if (data?.errorMessage) {
           setErrorMessage(data.errorMessage);
         }
@@ -399,19 +401,14 @@ function LawsBrowserContent() {
         ))}
       </TabList>
 
-      {isOffline && (
-        <Banner
-          status="warning"
-          title="Chế độ ngoại tuyến (Gateway Offline)"
-          description="Không thể kết nối tới API Gateway (:3001). Hệ thống đang hiển thị dữ liệu mẫu tối thiểu."
-        />
+      {domainsError && (
+        <LoadErrorBanner message={domainsError} onRetry={() => setDomainsReloadKey((k) => k + 1)} />
       )}
 
       {errorMessage && (
-        <Banner
-          status="error"
-          title="Lỗi truy vấn kho dữ liệu"
-          description={errorMessage}
+        <LoadErrorBanner
+          message={errorMessage}
+          onRetry={() => performSearch(urlQuery, urlDomain, urlDoc, urlPage)}
         />
       )}
 

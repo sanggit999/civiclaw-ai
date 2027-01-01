@@ -178,7 +178,25 @@ describe('CivicLaw Legal Agent & Domain Landscape (Bounded ReAct)', () => {
     });
 
     it('Lát 2 (Specific Violation): Định tuyến sang search_legal_code khi hỏi vi phạm cụ thể', async () => {
-      const agent = new CivicLawAgent();
+      // Agent không có pipeline thì không được trả lời (spec 048), nên cấp pipeline giả ở biên
+      const ragPipeline: IRagPipeline = {
+        query: async (): Promise<RagQueryResponse> => ({
+          answer: 'Theo Nghị định 168/2024/NĐ-CP, phạt từ 4.000.000 đến 6.000.000 đồng.',
+          isGrounded: true,
+          confidenceScore: 0.95,
+          citations: [
+            {
+              fullReference: 'Điểm c Khoản 7 Điều 7 Nghị định 168/2024/NĐ-CP',
+              article: 'Điều 7',
+              docNumber: '168/2024/NĐ-CP',
+              isVerified: true,
+            },
+          ],
+          verifiedSources: [],
+          fallbackTriggered: false,
+        }),
+      };
+      const agent = new CivicLawAgent(undefined, { ragPipeline });
 
       const response = await agent.process({
         query: 'Vượt đèn đỏ xe máy phạt bao nhiêu?',
@@ -192,7 +210,7 @@ describe('CivicLaw Legal Agent & Domain Landscape (Bounded ReAct)', () => {
       expect(response.isGrounded).toBe(true);
       expect(response.citations.some((c) => c.docNumber === '168/2024/NĐ-CP')).toBe(true);
       expect(response.answer).toContain('Nghị định 168/2024/NĐ-CP');
-      expect(response.answer).toContain('800.000');
+      expect(response.answer).toContain('4.000.000');
     });
 
     it('Lát 3 (Honest Fallback): Phản hồi trung thực khi câu hỏi ngoài phạm vi DB (Hình sự)', async () => {

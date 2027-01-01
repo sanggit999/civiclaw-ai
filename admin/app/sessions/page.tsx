@@ -16,6 +16,7 @@ import {
 } from '@astryxdesign/core';
 import { StatCard } from '@/components/StatCard';
 import { PageContainer } from '@/components/PageContainer';
+import { LoadErrorBanner } from '@/components/LoadErrorBanner';
 import {
   fetchChatSessions,
   fetchChatSessionMessages,
@@ -38,14 +39,24 @@ export default function SessionsAuditPage() {
   const [loadingSessions, setLoadingSessions] = useState(false);
   const [loadingMessages, setLoadingMessages] = useState(false);
 
+  const [loadError, setLoadError] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [messagesError, setMessagesError] = useState(false);
+  const [reloadMessagesKey, setReloadMessagesKey] = useState(0);
+
   const loadSessions = async () => {
     setLoadingSessions(true);
     try {
       const data = await fetchChatSessions();
       setSessions(data);
+      setLoadError(false);
+      setLoaded(true);
       if (data.length > 0 && !selectedSessionId) {
         setSelectedSessionId(data[0].id);
       }
+    } catch {
+      setSessions([]);
+      setLoadError(true);
     } finally {
       setLoadingSessions(false);
     }
@@ -57,19 +68,28 @@ export default function SessionsAuditPage() {
 
   useEffect(() => {
     if (!selectedSessionId) return;
+    // Phản hồi về sau khi đã chọn phiên khác thì bỏ, không hiện nhầm hội thoại
+    let active = true;
 
     const loadMessages = async () => {
       setLoadingMessages(true);
+      setMessagesError(false);
+      setMessages([]);
       try {
         const msgs = await fetchChatSessionMessages(selectedSessionId);
-        setMessages(msgs);
+        if (active) setMessages(msgs);
+      } catch {
+        if (active) setMessagesError(true);
       } finally {
-        setLoadingMessages(false);
+        if (active) setLoadingMessages(false);
       }
     };
 
     loadMessages();
-  }, [selectedSessionId]);
+    return () => {
+      active = false;
+    };
+  }, [selectedSessionId, reloadMessagesKey]);
 
   const selectedSession = sessions.find((s) => s.id === selectedSessionId);
 
@@ -161,6 +181,12 @@ export default function SessionsAuditPage() {
         />
       }
     >
+      {loadError ? (
+        <LoadErrorBanner message="Không tải được danh sách phiên tư vấn." onRetry={loadSessions} />
+      ) : !loaded ? (
+        <Text type="supporting">Đang tải phiên tư vấn...</Text>
+      ) : (
+        <>
       {/* Chỉ số CRM hội thoại */}
       <HStack gap={3} wrap="wrap">
         <StackItem size="fill">
@@ -172,10 +198,6 @@ export default function SessionsAuditPage() {
             subtitle="Lưu trữ an toàn trong bảng chat_sessions"
             badgeLabel="LƯỢNG TRUY CẬP"
             badgeVariant="teal"
-            trendLabel="+12% tuần này"
-            trendPositive={true}
-            progress={80}
-            progressVariant="accent"
           />
         </StackItem>
 
@@ -188,26 +210,6 @@ export default function SessionsAuditPage() {
             subtitle="Gồm câu hỏi công dân và phản hồi AI Gateway"
             badgeLabel="ĐA LƯỢT"
             badgeVariant="blue"
-            trendLabel="~4 tin/phiên"
-            trendPositive={true}
-            progress={85}
-            progressVariant="accent"
-          />
-        </StackItem>
-
-        <StackItem size="fill">
-          <StatCard
-            icon="🛡️"
-            title="Tỷ Lệ Trích Dẫn Luật"
-            value="100%"
-            unit="Grounded"
-            subtitle="Zero bịa đặt • Căn cứ chính xác theo 7 văn bản luật"
-            badgeLabel="CHUẨN PHÁP LÝ"
-            badgeVariant="success"
-            progress={100}
-            progressVariant="success"
-            trendLabel="Tuyệt đối"
-            trendPositive={true}
           />
         </StackItem>
       </HStack>
@@ -231,7 +233,11 @@ export default function SessionsAuditPage() {
                 </Heading>
                 <Badge label={`${sessions.length} phiên`} variant="teal" />
               </HStack>
-              <Table data={tableData} columns={columns} />
+              {sessions.length === 0 ? (
+                <Text type="supporting">Chưa có phiên nào.</Text>
+              ) : (
+                <Table data={tableData} columns={columns} />
+              )}
             </VStack>
           </Card>
         </StackItem>
@@ -275,7 +281,13 @@ export default function SessionsAuditPage() {
 
               {/* Danh sách tin nhắn */}
               <VStack gap={3}>
-                {messages.length === 0 && !loadingMessages && (
+                {messagesError && (
+                  <LoadErrorBanner
+                    message="Không tải được tin nhắn của phiên này."
+                    onRetry={() => setReloadMessagesKey((k) => k + 1)}
+                  />
+                )}
+                {!messagesError && messages.length === 0 && !loadingMessages && (
                   <Text type="supporting" style={{ color: '#94A3B8' }}>Chưa có tin nhắn trong phiên này.</Text>
                 )}
 
@@ -397,6 +409,8 @@ export default function SessionsAuditPage() {
           </Card>
         </StackItem>
       </HStack>
+        </>
+      )}
     </PageContainer>
   );
 }
