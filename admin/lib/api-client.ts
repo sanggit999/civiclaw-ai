@@ -381,6 +381,8 @@ export async function fetchGatewayHealth(): Promise<GatewayHealthResponse> {
   try {
     const raw = await httpClient.get<Record<string, any>>(`${baseUrl}/health`, {
       timeoutMs: 5000,
+      // Header và Dashboard hỏi cùng lúc; để cache thì Chrome bắt lệnh sau chờ lệnh trước và quá hạn
+      cache: 'no-store',
     });
 
     const dbConnected =

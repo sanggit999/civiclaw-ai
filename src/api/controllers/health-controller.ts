@@ -4,7 +4,14 @@ import { DEFAULT_GEMINI_CONFIG, LlmCircuitStatus } from '../../rag/gemini-llm-pr
 import { EmbeddingModelConfig, LlmRole } from '../../rag/model-registry.js';
 import { sendJson } from '../types.js';
 
+/** Quá thời gian này coi như không gọi tới được DB; ngắn hơn hạn chờ 5 giây của admin */
+const DEFAULT_DB_TIMEOUT_MS = 3000;
+
+type DatabaseStatus = 'healthy' | 'degraded' | 'unreachable' | 'not_configured';
+
 export interface HealthControllerOptions {
+  /** Giới hạn thời gian ping DB */
+  dbTimeoutMs?: number;
   llmConfigured?: boolean;
   llmModel?: string;
   fallbackModel?: string;
@@ -27,21 +34,33 @@ export class HealthController {
     private options?: HealthControllerOptions
   ) {}
 
+  /** Ping DB bằng truy vấn nhỏ nhất. Route công khai nên chỉ trả trạng thái, chi tiết ghi log */
+  private async checkDatabase(): Promise<DatabaseStatus> {
+    if (!this.supabaseClient) return 'not_configured';
+
+    const timeoutMs = this.options?.dbTimeoutMs ?? DEFAULT_DB_TIMEOUT_MS;
+    try {
+      const { error, status } = await this.supabaseClient
+        .from('legal_domains')
+        .select('code')
+        .limit(1)
+        .retry(false) // thử lại chỉ làm chậm và che mất lỗi thật
+        .abortSignal(AbortSignal.timeout(timeoutMs));
+      // Phải đúng 200: supabase-js đổi 404 thân rỗng thành 204 không kèm lỗi
+      if (!error && status === 200) return 'healthy';
+      console.error('[HealthController] Database check failed:', error);
+      // supabase-js không ném khi mất mạng hay bị huỷ, mà trả status 0
+      return status === 0 ? 'unreachable' : 'degraded';
+    } catch (err: unknown) {
+      console.error('[HealthController] Database unreachable:', err);
+      return 'unreachable';
+    }
+  }
+
   async handleHealth(_req: IncomingMessage, res: ServerResponse): Promise<void> {
     const uptimeSeconds = Math.floor((Date.now() - this.startTime) / 1000);
 
-    let dbStatus = 'connected';
-    if (this.supabaseClient) {
-      try {
-        const { error } = await this.supabaseClient.from('legal_domains').select('code').limit(1);
-        // Route công khai: chỉ trả trạng thái, chi tiết lỗi ghi log
-        if (error) console.error('[HealthController] Database degraded:', error);
-        dbStatus = error ? 'degraded' : 'healthy';
-      } catch (err: unknown) {
-        console.error('[HealthController] Database unreachable:', err);
-        dbStatus = 'unreachable';
-      }
-    }
+    const dbStatus = await this.checkDatabase();
 
     const roleStates = this.options?.getRoleCircuitStates?.();
     const circuit = this.options?.getCircuitState?.() ?? roleStates?.RAG_SYNTHESIS;
@@ -74,7 +93,8 @@ export class HealthController {
             : 'unconfigured';
 
     sendJson(res, 200, {
-      status: 'ok',
+      // Chỉ theo DB: LLM có dự phòng và đã báo riêng ở dependencies.llm
+      status: dbStatus === 'healthy' ? 'ok' : 'degraded',
       service: 'CivicLaw AI Central API Gateway',
       version: '1.0.0',
       uptimeSeconds,
@@ -84,7 +104,7 @@ export class HealthController {
         llm: llmHealthStatus,
       },
       database: {
-        connected: dbStatus === 'healthy' || dbStatus === 'connected',
+        connected: dbStatus === 'healthy',
         status: dbStatus,
         ...(this.options?.chunkCount !== undefined ? { chunkCount: this.options.chunkCount } : {}),
         ...(this.options?.embeddedChunkCount !== undefined
