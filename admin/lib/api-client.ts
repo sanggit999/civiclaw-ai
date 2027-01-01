@@ -10,6 +10,8 @@ import { httpClient, HttpError } from './http-client';
 export { httpClient, HttpError };
 
 export interface GatewayHealthResponse {
+  /** true khi không gọi được gateway, khác với gateway trả lời 'degraded' */
+  unreachable?: boolean;
   status: 'ok' | 'degraded' | 'error';
   service?: string;
   version?: string;
@@ -413,6 +415,7 @@ export async function fetchGatewayHealth(): Promise<GatewayHealthResponse> {
   } catch (error) {
     // Trả về fallback degraded khi Gateway chưa khởi chạy để giao diện không bị sập
     return {
+      unreachable: true,
       status: 'degraded',
       uptimeSeconds: 0,
       timestamp: new Date().toISOString(),

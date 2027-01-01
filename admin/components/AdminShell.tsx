@@ -23,7 +23,18 @@ import {
 } from '@astryxdesign/core';
 import { themes, defaultThemeSlug } from '../astryx-themes';
 import { GlobalSearchInput } from './GlobalSearchInput';
-import { fetchCurrentUser, logoutAdmin } from '@/lib/api-client';
+import { fetchCurrentUser, fetchGatewayHealth, logoutAdmin, GatewayHealthResponse } from '@/lib/api-client';
+
+/** Chu kỳ hỏi lại trạng thái gateway cho chấm trên header */
+const HEALTH_POLL_MS = 30_000;
+
+/** Chữ và màu của chấm trạng thái theo kết quả /health */
+function gatewayStatus(health: GatewayHealthResponse | null) {
+  if (!health) return { label: 'Đang kiểm tra', variant: 'neutral' as const };
+  if (health.unreachable) return { label: 'Mất kết nối', variant: 'error' as const };
+  if (health.status !== 'ok') return { label: 'Suy giảm', variant: 'warning' as const };
+  return { label: 'Online', variant: 'success' as const };
+}
 
 interface CurrentUser {
   id?: string;
@@ -45,6 +56,24 @@ const ROUTE_CONFIG: Record<string, { name: string }> = {
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
+  const [health, setHealth] = useState<GatewayHealthResponse | null>(null);
+
+  useEffect(() => {
+    if (pathname === '/login') return;
+
+    // Đổi trang thì bỏ phản hồi của lượt hỏi cũ, không để nó đè trạng thái mới
+    let active = true;
+    const check = () =>
+      void fetchGatewayHealth().then((result) => {
+        if (active) setHealth(result);
+      });
+    check();
+    const timer = setInterval(check, HEALTH_POLL_MS);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [pathname]);
 
   // Lấy thông tin phiên người dùng hiện tại
   useEffect(() => {
@@ -78,6 +107,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  const status = gatewayStatus(health);
   const currentRoute = ROUTE_CONFIG[pathname] || { group: 'Hệ Thống', name: 'Quản Trị' };
 
   // TopNav chuẩn SaaS / Enterprise Header: Breadcrumbs + Omni-Search + User Profile
@@ -119,28 +149,33 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <HStack gap={3} vAlign="center">
           {/* Trạng thái Gateway trực tiếp - duy nhất một nơi trên thanh header */}
           <HStack gap={1} vAlign="center">
-            <StatusDot variant="success" label="Online" isPulsing />
-            <Badge label="Gateway :3001" variant="teal" />
+            <StatusDot variant={status.variant} label={status.label} />
+            <Text type="supporting" style={{ fontSize: '11px' }}>{status.label}</Text>
+            <Badge label="Gateway" variant="teal" />
           </HStack>
 
           <Divider orientation="vertical" style={{ height: '16px' }} />
 
           {/* User Profile Avatar chuẩn Enterprise & Nút Đăng xuất */}
           <HStack gap={2} vAlign="center">
-            <Avatar
-              name={currentUser?.fullName || 'Superadmin'}
-              size="sm"
-              shape="circle"
-              status={<StatusDot variant="success" label="Active" />}
-            />
-            <VStack gap={0}>
-              <Text type="body" style={{ fontSize: '12px', fontWeight: 600, lineHeight: 1.2 }}>
-                {currentUser?.fullName || 'Superadmin'}
-              </Text>
-              <Text type="supporting" style={{ fontSize: '11px', lineHeight: 1.2 }}>
-                {currentUser?.email || 'admin@civiclaw.vn'}
-              </Text>
-            </VStack>
+            {currentUser && (
+              <>
+                <Avatar
+                  name={currentUser.fullName}
+                  size="sm"
+                  shape="circle"
+                  status={<StatusDot variant="success" label="Active" />}
+                />
+                <VStack gap={0}>
+                  <Text type="body" style={{ fontSize: '12px', fontWeight: 600, lineHeight: 1.2 }}>
+                    {currentUser.fullName}
+                  </Text>
+                  <Text type="supporting" style={{ fontSize: '11px', lineHeight: 1.2 }}>
+                    {currentUser.email}
+                  </Text>
+                </VStack>
+              </>
+            )}
 
             <Button
               label="Đăng xuất"
@@ -186,7 +221,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           label="Kiểm toán Phiên AI"
           href="/sessions"
           isSelected={pathname === '/sessions'}
-          endContent={<StatusDot variant="success" label="100% Grounded" tooltip="100% Grounded" />}
         />
         <SideNavItem
           size="lg"
@@ -194,7 +228,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           label="Tra cứu Kho Luật"
           href="/laws"
           isSelected={pathname === '/laws'}
-          endContent={<Badge label="7 Luật" variant="teal" />}
         />
         <SideNavItem
           size="lg"

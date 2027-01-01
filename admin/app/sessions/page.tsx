@@ -171,7 +171,7 @@ export default function SessionsAuditPage() {
   return (
     <PageContainer
       title="Kiểm Toán Phiên Hỏi Đáp & Căn Cứ Trích Dẫn (Chat CRM)"
-      description="Giám sát các phiên tư vấn pháp luật của công dân, kiểm toán độ tin cậy trích dẫn 100% nguồn luật chính thống và ngăn ngừa ảo giác AI."
+      description="Giám sát các phiên tư vấn pháp luật của công dân, kiểm tra trích dẫn nguồn luật của từng câu trả lời."
       headerEndContent={
         <Button
           label={loadingSessions ? 'Đang cập nhật...' : 'Làm mới'}
